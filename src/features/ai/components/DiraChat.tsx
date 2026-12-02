@@ -2,6 +2,8 @@ import { Loader2, MessageCircle, Send, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 
 import { toUserMessage } from '@/api/errors'
+import { hasPermission } from '@/auth/permissions'
+import { useAuth } from '@/auth/useAuth'
 import { DiraMark } from '@/components/branding/DiraMark'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -25,6 +27,7 @@ function nextId(): string {
 }
 
 export function DiraChat(): ReactNode {
+  const { token, user } = useAuth()
   const titleId = useId()
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState('')
@@ -52,11 +55,19 @@ export function DiraChat(): ReactNode {
   const send = async (text: string) => {
     const message = text.trim()
     if (!message || pending) return
+    if (!token) {
+      setMessages((current) => [...current, {
+        id: nextId(),
+        role: 'error',
+        text: 'Your session has expired. Sign in again to use Dira AI.',
+      }])
+      return
+    }
     setDraft('')
     setMessages((current) => [...current, { id: nextId(), role: 'user', text: message }])
     setPending(true)
     try {
-      const reply = await aiApi.chat(message)
+      const reply = await aiApi.chat(message, token)
       const trimmed = reply.trim() || 'I did not have a reply for that.'
       setMessages((current) => [...current, { id: nextId(), role: 'assistant', text: trimmed }])
     } catch (error) {
@@ -80,6 +91,8 @@ export function DiraChat(): ReactNode {
       void send(draft)
     }
   }
+
+  if (!hasPermission(user?.permissions, 'AI_CHAT_BASIC')) return null
 
   return (
     <>

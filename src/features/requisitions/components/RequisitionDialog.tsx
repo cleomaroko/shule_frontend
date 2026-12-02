@@ -1,6 +1,7 @@
 import { Plus, Trash2 } from 'lucide-react'
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
+import { GoogleDriveDocumentField, type GoogleDriveDocumentFieldHandle } from '@/components/forms/GoogleDriveDocumentField'
 import { SelectField } from '@/components/forms/SelectField'
 import { TextareaField } from '@/components/forms/TextareaField'
 import { TextField } from '@/components/forms/TextField'
@@ -28,6 +29,7 @@ import {
   type FulfillmentSource,
   type RequisitionType,
 } from '@/features/requisitions/types/requisition.types'
+import { useBudgetAccounts, useWorkflowCatalogs } from '@/features/requisitions/hooks/useRequisitions'
 import type { ItemUnit, StoreItem, StoreLocation } from '@/features/store/types/store.types'
 import type { Supplier } from '@/features/suppliers/types/supplier.types'
 
@@ -38,6 +40,7 @@ export interface RequisitionDialogProps {
   campuses: Campus[]
   departments: Department[]
   costCenters: CostCenter[]
+  terms: Array<{ id: number; name: string }>
   stores: StoreLocation[]
   items: StoreItem[]
   units: ItemUnit[]
@@ -58,14 +61,20 @@ interface LineForm {
 interface FormState {
   requisitionDate: string
   type: RequisitionType
+  workflowCategoryCode: string
+  executionPipelineCode: string
+  termId: string
   campusId: string
   departmentId: string
   costCenterId: string
+  budgetAccountId: string
   sourceStoreId: string
   destinationStoreId: string
   supplierId: string
   purpose: string
   documentUrl: string
+  emergency: boolean
+  saveAsDraft: boolean
   lines: LineForm[]
 }
 
@@ -86,14 +95,20 @@ function emptyForm(): FormState {
   return {
     requisitionDate: todayIso(),
     type,
+    workflowCategoryCode: 'CAMPUS',
+    executionPipelineCode: 'PROCUREMENT',
+    termId: '',
     campusId: '',
     departmentId: '',
     costCenterId: '',
+    budgetAccountId: '',
     sourceStoreId: '',
     destinationStoreId: '',
     supplierId: '',
     purpose: '',
     documentUrl: '',
+    emergency: false,
+    saveAsDraft: false,
     lines: [newLine(type)],
   }
 }
@@ -117,6 +132,7 @@ export function RequisitionDialog({
   campuses,
   departments,
   costCenters,
+  terms,
   stores,
   items,
   units,
@@ -125,6 +141,9 @@ export function RequisitionDialog({
 }: RequisitionDialogProps): ReactNode {
   const [form, setForm] = useState<FormState>(emptyForm)
   const [error, setError] = useState('')
+  const documentField = useRef<GoogleDriveDocumentFieldHandle>(null)
+  const workflowCatalogs = useWorkflowCatalogs()
+  const accounts = useBudgetAccounts(optionalId(form.costCenterId))
 
   const showPrice = form.type !== 'INTERNAL_STORE_TRANSFER'
   const showSourceStore =
@@ -153,9 +172,17 @@ export function RequisitionDialog({
 
   const setType = (value: string) => {
     const type = value as RequisitionType
+    const defaultPipeline: Record<RequisitionType, string> = {
+      INTERNAL_STORE_TRANSFER: 'STORES',
+      STORE_ISSUANCE: 'STORES',
+      PURCHASE_SUPPLIER: 'PROCUREMENT',
+      SERVICE_EXPENSE: 'CASH',
+      MIXED_CAMPUS_EVENT: 'CASH',
+    }
     setForm((current) => ({
       ...current,
       type,
+      executionPipelineCode: defaultPipeline[type],
       sourceStoreId: showSourceFor(type) ? current.sourceStoreId : '',
       destinationStoreId: type === 'INTERNAL_STORE_TRANSFER' ? current.destinationStoreId : '',
       supplierId: type === 'PURCHASE_SUPPLIER' ? current.supplierId : '',
@@ -183,11 +210,22 @@ export function RequisitionDialog({
     })
   }
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
     const purpose = form.purpose.trim()
+    const termId = optionalId(form.termId)
+    const costCenterId = optionalId(form.costCenterId)
+    const budgetAccountId = optionalId(form.budgetAccountId)
     if (!purpose) {
       setError('Purpose is required.')
+      return
+    }
+    if (!form.workflowCategoryCode || !form.executionPipelineCode || !termId) {
+      setError('Select a workflow category, pipeline, and term.')
+      return
+    }
+    if (!costCenterId || !budgetAccountId) {
+      setError('Select a cost center and budget account.')
       return
     }
     if (form.type === 'INTERNAL_STORE_TRANSFER' && (!form.sourceStoreId || !form.destinationStoreId)) {
@@ -231,19 +269,30 @@ export function RequisitionDialog({
     const body: CreateRequisitionPayload = {
       requisitionDate: form.requisitionDate || todayIso(),
       type: form.type,
+      workflowCategoryCode: form.workflowCategoryCode,
+      executionPipelineCode: form.executionPipelineCode,
+      termId,
+      costCenterId,
+      budgetAccountId,
+      emergency: form.emergency,
+      saveAsDraft: form.saveAsDraft,
       purpose,
       items: itemsPayload,
     }
     const campusId = optionalId(form.campusId)
     const departmentId = optionalId(form.departmentId)
-    const costCenterId = optionalId(form.costCenterId)
     const sourceStoreId = showSourceStore ? optionalId(form.sourceStoreId) : undefined
     const destinationStoreId = showDestStore ? optionalId(form.destinationStoreId) : undefined
     const supplierId = showSupplier ? optionalId(form.supplierId) : undefined
-    const documentUrl = form.documentUrl.trim()
+    let documentUrl = form.documentUrl.trim()
+    try {
+      documentUrl = (await documentField.current?.commit()) ?? documentUrl
+    } catch {
+      setError('Document upload failed. Check the upload message and try again, or remove the attachment.')
+      return
+    }
     if (campusId) body.campusId = campusId
     if (departmentId) body.departmentId = departmentId
-    if (costCenterId) body.costCenterId = costCenterId
     if (sourceStoreId) body.sourceStoreId = sourceStoreId
     if (destinationStoreId) body.destinationStoreId = destinationStoreId
     if (supplierId) body.supplierId = supplierId
@@ -257,7 +306,7 @@ export function RequisitionDialog({
         <DialogHeader className="px-5 pt-6 sm:px-6">
           <DialogTitle>New requisition</DialogTitle>
           <DialogDescription>
-            Submitted immediately. The creator is taken from your signed-in staff profile.
+            Submit into the configured approval workflow or save as a draft. The requester is taken from your signed-in staff profile.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
@@ -280,6 +329,36 @@ export function RequisitionDialog({
                 onChange={(event) => setForm((current) => ({ ...current, requisitionDate: event.target.value }))}
               />
               <SelectField
+                label="Workflow category"
+                value={form.workflowCategoryCode}
+                onChange={(value) => setForm((current) => ({ ...current, workflowCategoryCode: value }))}
+                options={(workflowCatalogs.categories.data ?? [])
+                  .filter((row) => row.active)
+                  .map((row) => ({ value: row.code, label: `${row.name} (${row.code})` }))}
+                placeholder="Select category"
+                allowEmpty={false}
+                emptyMessage="No active workflow categories configured."
+              />
+              <SelectField
+                label="Execution pipeline"
+                value={form.executionPipelineCode}
+                onChange={(value) => setForm((current) => ({ ...current, executionPipelineCode: value }))}
+                options={(workflowCatalogs.pipelines.data ?? [])
+                  .filter((row) => row.active)
+                  .map((row) => ({ value: row.code, label: `${row.name} (${row.code})` }))}
+                placeholder="Select pipeline"
+                allowEmpty={false}
+                emptyMessage="No active execution pipelines configured."
+              />
+              <SelectField
+                label="Term"
+                value={form.termId}
+                onChange={(value) => setForm((current) => ({ ...current, termId: value }))}
+                options={terms.map((row) => ({ value: String(row.id), label: row.name }))}
+                placeholder="Select term"
+                emptyMessage="No academic terms available."
+              />
+              <SelectField
                 label="Campus"
                 value={form.campusId}
                 onChange={(value) => setForm((current) => ({ ...current, campusId: value }))}
@@ -296,9 +375,25 @@ export function RequisitionDialog({
               <SelectField
                 label="Cost center"
                 value={form.costCenterId}
-                onChange={(value) => setForm((current) => ({ ...current, costCenterId: value }))}
+                onChange={(value) => setForm((current) => ({ ...current, costCenterId: value, budgetAccountId: '' }))}
                 options={costCenters.map((row) => ({ value: String(row.id), label: row.name }))}
                 placeholder="Select cost center"
+              />
+              <SelectField
+                label="Budget account"
+                value={form.budgetAccountId}
+                onChange={(value) => setForm((current) => ({ ...current, budgetAccountId: value }))}
+                options={(accounts.data ?? []).map((row) => ({
+                  value: String(row.id),
+                  label: `${row.code ? `${row.code} · ` : ''}${row.name}`,
+                }))}
+                placeholder={form.costCenterId ? 'Select budget account' : 'Select cost center first'}
+                disabled={!form.costCenterId}
+                emptyMessage={
+                  form.costCenterId
+                    ? 'No budget accounts are configured for this cost center.'
+                    : 'Choose a cost center to load accounts.'
+                }
               />
               {showSourceStore ? (
                 <SelectField
@@ -335,12 +430,33 @@ export function RequisitionDialog({
               onChange={(event) => setForm((current) => ({ ...current, purpose: event.target.value }))}
               rows={3}
             />
-            <TextField
-              label="Document URL"
+            <GoogleDriveDocumentField
+              ref={documentField}
+              label="Supporting document (optional)"
               value={form.documentUrl}
-              onChange={(event) => setForm((current) => ({ ...current, documentUrl: event.target.value }))}
-              placeholder="Optional quotation or form link"
+              onChange={(documentUrl) => setForm((current) => ({ ...current, documentUrl }))}
+              hint="Optional. Attach a PDF or Word file; the saved Google Drive link is sent as documentUrl."
             />
+            <div className="flex flex-wrap gap-5">
+              <label className="flex items-center gap-2 type-label">
+                <input
+                  type="checkbox"
+                  checked={form.emergency}
+                  onChange={(event) => setForm((current) => ({ ...current, emergency: event.target.checked }))}
+                  className="size-4 accent-primary"
+                />
+                Emergency requisition
+              </label>
+              <label className="flex items-center gap-2 type-label">
+                <input
+                  type="checkbox"
+                  checked={form.saveAsDraft}
+                  onChange={(event) => setForm((current) => ({ ...current, saveAsDraft: event.target.checked }))}
+                  className="size-4 accent-primary"
+                />
+                Save as draft
+              </label>
+            </div>
 
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-3">

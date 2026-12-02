@@ -11,10 +11,11 @@ import type {
 } from '@/features/suppliers/types/supplier.types'
 import { logger } from '@/lib/logger'
 
-export function useSupplierList() {
+export function useSupplierList(enabled = true) {
   return useQuery({
     queryKey: queryKeys.suppliers.all,
     queryFn: suppliersApi.list,
+    enabled,
   })
 }
 

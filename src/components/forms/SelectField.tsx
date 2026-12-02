@@ -64,7 +64,7 @@ export function SelectField({
           if (!open) setQuery('')
         }}
         onValueChange={(next) => onChange(fromSelectValue(next))}
-        {...(selectValue ? { value: selectValue } : {})}
+        value={selectValue}
         {...(disabled ? { disabled: true } : {})}
         {...(name ? { name } : {})}
       >

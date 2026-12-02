@@ -14,9 +14,11 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { academicTermLabel, calendarIsCurrent } from '@/features/academic/types/academic.types'
 import { useAcademicTermList } from '@/features/academic/hooks/useAcademic'
 import { useFeeBalance, useFeeMutations } from '@/features/fees/hooks/useFees'
+import { FeesOperationsPanel } from '@/features/fees/components/FeesOperationsPanel'
 import { FEE_PAYMENT_METHODS, type FeePaymentPayload } from '@/features/fees/types/fee.types'
 import { useLearnerList } from '@/features/learners/hooks/useLearners'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
@@ -25,7 +27,7 @@ import { formatKes, formatPersonName } from '@/lib/format'
 export function FeesPage(): ReactNode {
   useDocumentTitle('Fees')
   const { user } = useAuth()
-  const canWrite = can(user?.role, 'fees:write')
+  const canWrite = can(user?.role, 'fees:write', user?.permissions)
   const learners = useLearnerList()
   const terms = useAcademicTermList()
   const { pay } = useFeeMutations()
@@ -97,19 +99,26 @@ export function FeesPage(): ReactNode {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Fees"
-        description="Look up a learner balance and record a payment. Parent receipt notifications are simulated on the server."
+        description="Configure fee structures and banking, generate invoices, and record and allocate receipts."
       />
 
       <Alert variant="info">
-        <AlertTitle>What this controller supports</AlertTitle>
+        <AlertTitle>Legacy learner payment</AlertTitle>
         <AlertDescription>
-          Payments go to <code className="type-caption">POST /api/finance/fees/pay</code>. Balance is{' '}
-          <code className="type-caption">GET /api/finance/fees/balance/{'{learnerId}'}</code> and currently always
-          uses term 1. There is no fee-structure endpoint in the Java controller, so structures cannot be created from
-          this screen.
+          Use Receivables for the current fee setup, invoicing, receipt, and allocation endpoints. The legacy payment
+          form remains available for earlier fee transactions; its balance endpoint still uses term 1.
         </AlertDescription>
       </Alert>
 
+      <Tabs defaultValue="management">
+        <TabsList className="flex h-auto flex-wrap">
+          <TabsTrigger value="management">Receivables</TabsTrigger>
+          <TabsTrigger value="legacy">Legacy learner payment</TabsTrigger>
+        </TabsList>
+        <TabsContent value="management">
+          <FeesOperationsPanel />
+        </TabsContent>
+        <TabsContent value="legacy">
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
         <FormSection
           title="Learner"
@@ -236,6 +245,8 @@ export function FeesPage(): ReactNode {
           </FormSection>
         </form>
       </div>
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }

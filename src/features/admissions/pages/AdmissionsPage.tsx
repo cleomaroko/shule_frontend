@@ -23,7 +23,7 @@ function studentName(lead: LearnerLead): string {
 export function AdmissionsPage(): ReactNode {
   useDocumentTitle('Admissions')
   const { user } = useAuth()
-  const canWrite = can(user?.role, 'admissions:write')
+  const canWrite = can(user?.role, 'admissions:write', user?.permissions)
   const list = usePendingLeads()
   const { markProcessed } = useAdmissionMutations()
   const [query, setQuery] = useState('')

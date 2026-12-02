@@ -55,14 +55,16 @@ export function AppPlaceholderPage(): ReactNode {
 
   const { user, token } = useAuth()
   const staff = useStaffList()
-  const learners = useLearnerList()
+  const learners = useLearnerList(
+    Boolean(user?.permissions?.includes('LEARNERS_VIEW') || user?.permissions?.includes('LEARNERS_MANAGE')),
+  )
   const assets = useAssetList()
   const fleet = useVehicleList()
 
   if (!user || !token) return null
 
-  const canWriteStaff = can(user.role, 'staff:write')
-  const canWriteLearners = can(user.role, 'learner:write')
+  const canWriteStaff = can(user.role, 'staff:write', user.permissions)
+  const canWriteLearners = can(user.role, 'learner:write', user.permissions)
   const loading = staff.isLoading || learners.isLoading
   const assetsLoading = assets.isLoading
 

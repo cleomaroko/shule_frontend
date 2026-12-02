@@ -5,8 +5,8 @@ import { toUserMessage } from "@/api/errors";
 import { queryKeys } from "@/api/endpoints";
 import { financeApi } from "@/features/finance/api/finance.api";
 import type {
-  CaptureInvoicePayload,
   CreatePurchaseOrderPayload,
+  LegacyCaptureInvoicePayload,
 } from "@/features/finance/types/finance.types";
 import { logger } from "@/lib/logger";
 
@@ -58,7 +58,7 @@ export function useFinanceMutations() {
   });
 
   const captureInvoice = useMutation({
-    mutationFn: (body: CaptureInvoicePayload) =>
+    mutationFn: (body: LegacyCaptureInvoicePayload) =>
       financeApi.captureInvoice(body),
     onSuccess: async (saved) => {
       await invalidateSummary();

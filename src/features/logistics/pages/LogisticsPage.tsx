@@ -28,7 +28,7 @@ const PAGE_SIZE = 10
 export function LogisticsPage(): ReactNode {
   useDocumentTitle('Logistics')
   const { user } = useAuth()
-  const canWrite = can(user?.role, 'academic:setup')
+  const canWrite = can(user?.role, 'academic:setup', user?.permissions)
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') === 'houses' ? 'houses' : 'zones'
 

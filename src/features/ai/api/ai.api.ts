@@ -11,9 +11,10 @@ export const aiApi = {
    * The browser must stay same-origin (HTTPS on dira365.com). Vite / nginx
    * forward this path to `http://162.35.96.90/api/shule-ai/chat?message=`.
    */
-  chat: (message: string) =>
+  chat: (message: string, token: string) =>
     api.getText(endpoints.shuleAi.chat, {
       params: { message },
       timeout: CHAT_TIMEOUT_MS,
+      headers: { Authorization: `Bearer ${token}` },
     }),
 }

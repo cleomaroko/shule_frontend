@@ -2,8 +2,11 @@ import { api } from '@/api/client'
 import { endpoints } from '@/api/endpoints'
 import type {
   CostCenter,
+  CashAccountabilityItem,
   CreateRequisitionPayload,
+  PendingApproval,
   Requisition,
+  RequisitionDetails,
   RequisitionQuery,
   RequisitionReportSummary,
   WorkflowActionPayload,
@@ -17,6 +20,10 @@ export function compactRequisitionQuery(params?: RequisitionQuery): Record<strin
   if (params.campusId) out.campusId = params.campusId
   if (params.departmentId) out.departmentId = params.departmentId
   if (params.costCenterId) out.costCenterId = params.costCenterId
+  if (params.accountId) out.accountId = params.accountId
+  if (params.categoryId) out.categoryId = params.categoryId
+  if (params.pipelineId) out.pipelineId = params.pipelineId
+  if (params.termId) out.termId = params.termId
   if (params.staffId) out.staffId = params.staffId
   if (params.startDate) out.startDate = params.startDate
   if (params.endDate) out.endDate = params.endDate
@@ -31,8 +38,21 @@ export const requisitionsApi = {
 
   mine: () => api.get<Requisition[]>(endpoints.requisitions.mine).then((r) => r.data ?? []),
 
+  pendingApprovals: () =>
+    api.get<PendingApproval[]>(endpoints.requisitions.pendingApprovals).then((r) => r.data ?? []),
+
+  cashAccountability: (campusId?: number) =>
+    api
+      .get<CashAccountabilityItem[]>(endpoints.requisitions.cashAccountability, {
+        params: campusId ? { campusId } : {},
+      })
+      .then((r) => r.data ?? []),
+
   getById: (id: number) =>
     api.get<Requisition>(endpoints.requisitions.byId(id)).then((r) => r.data as Requisition),
+
+  getDetails: (id: number) =>
+    api.get<RequisitionDetails>(endpoints.requisitions.details(id)).then((r) => r.data as RequisitionDetails),
 
   summary: (params?: RequisitionQuery) =>
     api
@@ -45,10 +65,23 @@ export const requisitionsApi = {
     api.post<Requisition>(endpoints.requisitions.create, body).then((r) => r.data as Requisition),
 
   review: (id: number, body: WorkflowActionPayload) =>
-    api.patch<Requisition>(endpoints.requisitions.review(id), body).then((r) => r.data as Requisition),
+    api.patch<Requisition>(endpoints.requisitions.approveStep(id), body).then((r) => r.data as Requisition),
 
   approve: (id: number, body: WorkflowActionPayload) =>
-    api.patch<Requisition>(endpoints.requisitions.approve(id), body).then((r) => r.data as Requisition),
+    api.patch<Requisition>(endpoints.requisitions.approveStep(id), body).then((r) => r.data as Requisition),
+
+  sendBack: (id: number, body: WorkflowActionPayload) =>
+    api.patch<Requisition>(endpoints.requisitions.sendBack(id), body).then((r) => r.data as Requisition),
+
+  release: (
+    id: number,
+    body: { amount: number; paymentMethod: string; referenceNumber?: string; receiptUrl?: string; notes?: string },
+  ) => api.patch<Requisition>(endpoints.requisitions.release(id), body).then((r) => r.data as Requisition),
+
+  attachSupport: (id: number, proofOfPaymentUrl?: string) =>
+    api
+      .patch<Requisition>(endpoints.requisitions.attachSupport(id), { proofOfPaymentUrl })
+      .then((r) => r.data as Requisition),
 
   receive: (id: number) =>
     api.patch<Requisition>(endpoints.requisitions.receive(id), {}).then((r) => r.data as Requisition),

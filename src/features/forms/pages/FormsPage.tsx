@@ -46,7 +46,7 @@ function emptyField(): FormFieldDefinition {
 export function FormsPage(): ReactNode {
   useDocumentTitle('Forms')
   const { user } = useAuth()
-  const canWrite = can(user?.role, 'forms:write')
+  const canWrite = can(user?.role, 'forms:write', user?.permissions)
   const [params, setParams] = useSearchParams()
   const tab: FormsTab = isTab(params.get('tab')) ? (params.get('tab') as FormsTab) : 'templates'
   const selectedId = Number(params.get('id')) || null

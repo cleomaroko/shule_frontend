@@ -64,16 +64,21 @@ import type { UserRole } from "@/auth/auth.types";
  * Grading GET/POST/PUT/DELETE (`GradingScaleController`) have no Authorization
  * parameter. The UI still gates marks vs setup.
  *
- * Fee payments (`FeeController`) have no role check and no Authorization
- * parameter. Balance GET has no `termId` query — the controller hardcodes term
- * `1L`. There is no fee-structure endpoint in the controller.
+ * Legacy fee payments (`FeeController.pay`) have no role check and no
+ * Authorization parameter. The balance GET has no `termId` query — the
+ * controller hardcodes term `1L`. Fee setup, campus-bank, catalog, invoicing,
+ * receipt, and allocation writes check finance access or `CAMPUS_ADMIN`.
  *
- * Finance writes (`FinanceController`, `FinanceReportController`) call
- * `SecurityUtils.hasFinanceAccess` / `hasProcurementAccess` against `users.role`:
+ * Finance writes (`FinanceController`, `FinanceReportController`,
+ * `PayablesController`) call `SecurityUtils.hasFinanceAccess` against
+ * `users.role`; payables dashboard and payment-list reads have no role check.
+ * Procurement writes (`ProcurementController`) call
+ * `SecurityUtils.hasProcurementAccess` except goods receipt, which only needs
+ * Authorization for staff attribution. These checks use `users.role`:
  *   finance: ROLE_SUPER_ADMIN, FINANCE_ADMIN, FINANCE_OFFICER,
  *            HEAD_OF_ADMINS_AND_FINANCE
  *   procurement: ROLE_SUPER_ADMIN, PROCUREMENT_ADMIN, PROCUREMENT_OFFICER
- * There is no GET for purchase orders or invoices.
+ * The procurement controllers provide RFQ/LPO/receipt reads and updates.
  *
  * GRN POST (`GrnController`) requires Authorization for `recordedBy` and has no
  * role check. GET `/api/store/grn` returns a raw list.
@@ -100,7 +105,9 @@ export type Capability =
   | "requisition:review"
   | "requisition:approve"
   | "requisition:receive"
+  | "requisition:release"
   | "requisition:settings"
+  | "workflow:configure"
   | "attendance:write"
   | "attendance:settings"
   | "sow:upload"
@@ -116,7 +123,56 @@ export type Capability =
   | "project:write"
   | "project:expense"
   | "system:super"
-  | "system:analytics";
+  | "system:analytics"
+  | "system:admin"
+  | "finance:payables"
+  | "hr:manage";
+
+const CAPABILITY_PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
+  "staff:write": ["STAFF_MANAGE"],
+  "learner:write": ["LEARNERS_MANAGE"],
+  "academic:setup": ["ACADEMICS_MANAGE"],
+  "subject:write": ["ACADEMICS_MANAGE"],
+  "assignment:write": ["ACADEMICS_MANAGE"],
+  "asset:write": ["ASSETS_MANAGE"],
+  "store:write": ["STORES_CAMPUS", "STORES_MAIN"],
+  "transport:write": ["TRANSPORT_MANAGE", "TRANSPORT_FUEL_LOG"],
+  "supplier:write": ["PROCUREMENT_MANAGE"],
+  "visitor:write": ["VISITORS_CHECKIN"],
+  "admissions:write": ["ADMISSIONS_MANAGE"],
+  "requisition:create": ["REQUISITIONS_CREATE"],
+  "requisition:review": ["REQUISITIONS_APPROVE"],
+  "requisition:approve": ["REQUISITIONS_APPROVE"],
+  "requisition:receive": ["STORES_CAMPUS", "STORES_MAIN", "PROCUREMENT_MANAGE"],
+  "requisition:release": ["FINANCE_PAYABLES"],
+  "requisition:settings": ["FINANCE_BUDGETS"],
+  "workflow:configure": ["ADMIN_WORKFLOWS"],
+  "attendance:write": ["ATTENDANCE_MARK"],
+  "attendance:settings": ["ACADEMICS_MANAGE"],
+  "sow:upload": ["SCHEMES_MANAGE"],
+  "exam:write": ["EXAMS_ENTER"],
+  "exam:setup": ["EXAMS_ENTER"],
+  "fees:write": ["FEES_SETUP", "FEES_COLLECT"],
+  "finance:access": ["FINANCE_PAYABLES", "FINANCE_BUDGETS", "HR_PAYROLL"],
+  "finance:payables": ["FINANCE_PAYABLES"],
+  "procurement:access": ["PROCUREMENT_MANAGE"],
+  "grn:write": ["STORES_CAMPUS", "STORES_MAIN", "PROCUREMENT_MANAGE"],
+  "forms:write": ["FORMS_VIEW"],
+  "ticket:create": ["TICKETS_VIEW"],
+  "ticket:manage": ["TICKETS_VIEW"],
+  "project:write": ["PROJECTS_VIEW"],
+  "project:expense": ["PROJECTS_VIEW", "FINANCE_BUDGETS"],
+  "system:analytics": ["ADMIN_REPORTS"],
+  "system:admin": ["ADMIN_SYSTEM"],
+  "hr:manage": ["HR_MANAGE", "HR_PAYROLL"],
+}
+
+export function hasPermission(
+  permissions: readonly string[] | null | undefined,
+  permission: string,
+): boolean {
+  return permissions?.includes(permission) ?? false
+}
 
 export function hasRole(
   role: UserRole | null | undefined,
@@ -144,7 +200,13 @@ export function roleContains(
 export function can(
   role: UserRole | null | undefined,
   capability: Capability,
+  permissions?: readonly string[],
 ): boolean {
+  if (permissions !== undefined && capability !== "system:super") {
+    const required = CAPABILITY_PERMISSION_CODES[capability]
+    return required?.some((permission) => permissions.includes(permission)) ?? false
+  }
+
   switch (capability) {
     case "staff:write":
       return hasRole(role, "ROLE_SUPER_ADMIN") || roleContains(role, "ADMIN");
@@ -209,8 +271,23 @@ export function can(
         roleContains(role, "OPERATOR") ||
         roleContains(role, "HEAD")
       );
+    case "requisition:release":
+      return (
+        roleContains(role, "FINANCE") ||
+        roleContains(role, "CAMPUS_ADMIN") ||
+        roleContains(role, "SUPER_ADMIN") ||
+        roleContains(role, "HAF")
+      );
     case "requisition:settings":
       return roleContains(role, "ADMIN");
+    case "workflow:configure":
+      return (
+        hasRole(role, "ROLE_SUPER_ADMIN") ||
+        roleContains(role, "IT_ADMIN") ||
+        roleContains(role, "IT_OFFICER") ||
+        roleContains(role, "HAF") ||
+        roleContains(role, "CEO")
+      );
     case "attendance:write":
       return (
         roleContains(role, "ADMIN") ||
@@ -291,5 +368,15 @@ export function can(
         roleContains(role, "IT_ADMIN") ||
         roleContains(role, "IT_OFFICER")
       );
+    case "system:admin":
+      return hasRole(role, "ROLE_SUPER_ADMIN") || roleContains(role, "IT_ADMIN");
+    case "finance:payables":
+      return (
+        hasRole(role, "ROLE_SUPER_ADMIN") ||
+        roleContains(role, "FINANCE") ||
+        roleContains(role, "HEAD_OF_ADMINS_AND_FINANCE")
+      );
+    case "hr:manage":
+      return roleContains(role, "HR") || roleContains(role, "ADMIN");
   }
 }

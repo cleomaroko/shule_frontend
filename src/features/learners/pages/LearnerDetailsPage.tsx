@@ -21,7 +21,7 @@ export function LearnerDetailsPage(): ReactNode {
   const id = Number(params.id)
   const { learner, isLoading, isError, error, isMissing, refetch } = useLearner(Number.isFinite(id) ? id : undefined)
   const { user } = useAuth()
-  const canWrite = can(user?.role, 'learner:write')
+  const canWrite = can(user?.role, 'learner:write', user?.permissions)
   const { remove } = useLearnerMutations()
   const navigate = useNavigate()
   const [confirming, setConfirming] = useState(false)

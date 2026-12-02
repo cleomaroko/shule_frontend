@@ -10,7 +10,45 @@
  */
 export type UserRole = string
 
-/** The only user information the backend discloses at sign-in. */
+export interface AccessScope {
+  scopeLevel: string
+  campusId?: number | null
+  campusName?: string | null
+  department?: string | null
+  section?: string | null
+  assignedClassIds?: number[]
+  assignedClassNames?: string[]
+}
+
+export interface AccessMenuItem {
+  id: number
+  key: string
+  label: string
+  path?: string | null
+  icon?: string | null
+  badgeKey?: string | null
+  children: AccessMenuItem[]
+}
+
+export interface AccessMenuSection {
+  section: string
+  items: AccessMenuItem[]
+}
+
+/** Access fields returned by login and `GET /api/rbac/my-access`. */
+export interface AccessProfile {
+  userId?: number
+  username: string
+  email?: string | null
+  fullName?: string
+  roles?: string[]
+  normalizedRoles?: string[]
+  permissions?: string[]
+  scope?: AccessScope
+  menu?: AccessMenuSection[]
+}
+
+/** User identity and the resolved access profile for the current session. */
 export interface AuthenticatedUser {
   username: string
   role: UserRole
@@ -19,14 +57,19 @@ export interface AuthenticatedUser {
    * email, which the backend matches against this value or the username.
    */
   email?: string
+  userId?: number
+  fullName?: string
+  roles?: string[]
+  normalizedRoles?: string[]
+  permissions?: string[]
+  scope?: AccessScope
+  menu?: AccessMenuSection[]
 }
 
 /** `data` payload of a successful `POST /api/auth/login`. */
-export interface LoginResponseData {
+export interface LoginResponseData extends AccessProfile {
   token: string
   role: UserRole
-  username: string
-  email?: string | null
 }
 
 /** Request body for `POST /api/auth/login`. */

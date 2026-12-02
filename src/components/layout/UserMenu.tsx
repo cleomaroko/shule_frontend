@@ -34,8 +34,10 @@ export function UserMenu({ user, onSignOut }: UserMenuProps): ReactNode {
 
       <DropdownMenuContent align="end">
         <DropdownMenuLabel>
-          <span className="type-heading block truncate">{user.username}</span>
-          <span className="type-caption block text-muted-foreground">{formatRoleLabel(user.role)}</span>
+          <span className="type-heading block truncate">{user.fullName || user.username}</span>
+          <span className="type-caption block text-muted-foreground">
+            {user.roles?.length ? user.roles.join(', ') : formatRoleLabel(user.role)}
+          </span>
         </DropdownMenuLabel>
 
         <DropdownMenuSeparator />

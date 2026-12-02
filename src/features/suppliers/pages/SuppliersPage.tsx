@@ -57,7 +57,7 @@ function todayIso(): string {
 export function SuppliersPage(): ReactNode {
   useDocumentTitle('Suppliers')
   const { user } = useAuth()
-  const canWrite = can(user?.role, 'supplier:write')
+  const canWrite = can(user?.role, 'supplier:write', user?.permissions)
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') === 'types' ? 'types' : 'directory'
 

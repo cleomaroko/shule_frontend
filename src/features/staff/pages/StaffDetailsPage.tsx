@@ -29,7 +29,7 @@ export function StaffDetailsPage(): ReactNode {
   const id = Number(params.id)
   const { staff, isLoading, isError, error, isMissing, refetch } = useStaff(Number.isFinite(id) ? id : undefined)
   const { user } = useAuth()
-  const canWrite = can(user?.role, 'staff:write')
+  const canWrite = can(user?.role, 'staff:write', user?.permissions)
   const { remove, resign } = useStaffMutations()
   const navigate = useNavigate()
   const [confirming, setConfirming] = useState(false)

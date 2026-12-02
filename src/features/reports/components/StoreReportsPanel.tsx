@@ -13,7 +13,7 @@ import type { StoreItem } from '@/features/store/types/store.types'
 
 export function StoreReportsPanel(): ReactNode {
   const { user } = useAuth()
-  const canWrite = can(user?.role, 'store:write')
+  const canWrite = can(user?.role, 'store:write', user?.permissions)
   const items = useStoreItems()
   const [itemId, setItemId] = useState('')
   const [historyItem, setHistoryItem] = useState<StoreItem | null>(null)

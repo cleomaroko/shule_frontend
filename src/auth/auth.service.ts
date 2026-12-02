@@ -3,6 +3,7 @@ import { authApi } from '@/auth/auth.api'
 import { sessionStorageAdapter } from '@/auth/auth.storage'
 import type {
   ForgotPasswordRequest,
+  AccessProfile,
   LoginResponseData,
   ResetPasswordRequest,
   Session,
@@ -55,8 +56,18 @@ async function login({ username, password, rememberMe }: LoginParams): Promise<S
       })
     }
 
-    const user: Session['user'] = { username: data.username, role: data.role }
-    if (typeof data.email === 'string' && data.email.trim()) user.email = data.email.trim()
+    const user: Session['user'] = {
+      username: data.username,
+      role: data.role,
+      ...(typeof data.email === 'string' && data.email.trim() ? { email: data.email.trim() } : {}),
+      ...(data.userId != null ? { userId: data.userId } : {}),
+      ...(data.fullName ? { fullName: data.fullName } : {}),
+      ...(data.roles ? { roles: data.roles } : {}),
+      ...(data.normalizedRoles ? { normalizedRoles: data.normalizedRoles } : {}),
+      ...(data.permissions ? { permissions: data.permissions } : {}),
+      ...(data.scope ? { scope: data.scope } : {}),
+      ...(data.menu ? { menu: data.menu } : {}),
+    }
 
     const session: Session = {
       token: data.token,
@@ -92,9 +103,8 @@ function rewriteInvalidCredentials(error: unknown): unknown {
 /**
  * Rehydrates a stored session on application start.
  *
- * The backend registers no JWT filter and exposes no `/me` endpoint, so a stored
- * token cannot be verified server-side. Expiry is therefore evaluated locally
- * from the `exp` claim.
+ * The token expiry is checked locally first, then the access profile is
+ * refreshed by the provider through `/api/rbac/my-access`.
  */
 function restoreSession(): Session | null {
   const session = sessionStorageAdapter.read()
@@ -107,6 +117,26 @@ function restoreSession(): Session | null {
   }
 
   return session
+}
+
+async function refreshAccess(session: Session): Promise<Session> {
+  const { data } = await authApi.myAccess(session.token)
+  const profile: AccessProfile = data
+  const user: Session['user'] = {
+    ...session.user,
+    username: profile.username || session.user.username,
+    ...(profile.userId != null ? { userId: profile.userId } : {}),
+    ...(profile.email ? { email: profile.email } : {}),
+    ...(profile.fullName ? { fullName: profile.fullName } : {}),
+    ...(profile.roles ? { roles: profile.roles } : {}),
+    ...(profile.normalizedRoles ? { normalizedRoles: profile.normalizedRoles } : {}),
+    ...(profile.permissions ? { permissions: profile.permissions } : {}),
+    ...(profile.scope ? { scope: profile.scope } : {}),
+    ...(profile.menu ? { menu: profile.menu } : {}),
+  }
+  const refreshed = { ...session, user }
+  sessionStorageAdapter.write(refreshed, sessionStorageAdapter.isPersistent())
+  return refreshed
 }
 
 /**
@@ -133,6 +163,7 @@ export const authService = {
   login,
   logout,
   restoreSession,
+  refreshAccess,
   requestPasswordReset,
   resetPassword,
 }

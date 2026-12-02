@@ -37,6 +37,9 @@ function isSession(value: unknown): value is Session {
   const candidate = value as Record<string, unknown>
   const user = candidate.user
 
+  const isOptionalStringArray = (field: unknown) =>
+    field === undefined || (Array.isArray(field) && field.every((item) => typeof item === 'string'))
+
   return (
     typeof candidate.token === 'string' &&
     candidate.token.length > 0 &&
@@ -46,7 +49,10 @@ function isSession(value: unknown): value is Session {
     typeof (user as Record<string, unknown>).username === 'string' &&
     typeof (user as Record<string, unknown>).role === 'string' &&
     ((user as Record<string, unknown>).email === undefined ||
-      typeof (user as Record<string, unknown>).email === 'string')
+      typeof (user as Record<string, unknown>).email === 'string') &&
+    isOptionalStringArray((user as Record<string, unknown>).roles) &&
+    isOptionalStringArray((user as Record<string, unknown>).normalizedRoles) &&
+    isOptionalStringArray((user as Record<string, unknown>).permissions)
   )
 }
 

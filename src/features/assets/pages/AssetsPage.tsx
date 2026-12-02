@@ -39,7 +39,7 @@ const LOOKUP_TABS = ['categories', 'descriptions', 'conditions', 'statuses'] as 
 export function AssetsPage(): ReactNode {
   useDocumentTitle('Asset Management')
   const { user } = useAuth()
-  const canWrite = can(user?.role, 'asset:write')
+  const canWrite = can(user?.role, 'asset:write', user?.permissions)
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') === 'lookups' ? 'lookups' : 'inventory'
 

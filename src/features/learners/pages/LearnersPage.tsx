@@ -26,7 +26,7 @@ const PAGE_SIZE = 10
 export function LearnersPage(): ReactNode {
   useDocumentTitle('Learners')
   const { user } = useAuth()
-  const canWrite = can(user?.role, 'learner:write')
+  const canWrite = can(user?.role, 'learner:write', user?.permissions)
   const list = useLearnerList()
   const { remove } = useLearnerMutations()
 

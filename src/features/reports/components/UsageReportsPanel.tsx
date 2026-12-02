@@ -12,8 +12,8 @@ import { useEmailUsage } from '@/features/system/hooks/useSystem'
 
 export function UsageReportsPanel(): ReactNode {
   const { user } = useAuth()
-  const canAnalytics = can(user?.role, 'system:analytics')
-  const isSuper = can(user?.role, 'system:super')
+  const canAnalytics = can(user?.role, 'system:analytics', user?.permissions)
+  const isSuper = can(user?.role, 'system:super', user?.permissions)
 
   if (!canAnalytics && !isSuper) {
     return (

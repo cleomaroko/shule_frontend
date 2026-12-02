@@ -29,11 +29,13 @@ import { StaffDetailsPage } from '@/features/staff/pages/StaffDetailsPage'
 import { StaffEditPage } from '@/features/staff/pages/StaffEditPage'
 import { StaffPage } from '@/features/staff/pages/StaffPage'
 import { SystemPage } from '@/features/system/pages/SystemPage'
+import { RolesPage } from '@/features/rbac/pages/RolesPage'
 import { ReportsPage } from '@/features/reports/pages/ReportsPage'
 import { AppLayout } from '@/layouts/AppLayout'
 import { AuthLayout } from '@/layouts/AuthLayout'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { AppPlaceholderPage } from '@/pages/app/AppPlaceholderPage'
+import { ConfiguredMenuFallbackPage } from '@/pages/app/ConfiguredMenuFallbackPage'
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
 import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage'
@@ -88,6 +90,13 @@ export function AppRoutes(): ReactNode {
           <Route path={paths.projects} element={<ProjectsPage />} />
           <Route path={paths.reports} element={<ReportsPage />} />
           <Route path={paths.system} element={<SystemPage />} />
+          <Route path={paths.roles} element={<RolesPage />} />
+          <Route path="/vehicles" element={<Navigate to={`${paths.transport}?tab=fleet`} replace />} />
+          <Route path="/budget-monitor" element={<Navigate to={`${paths.requisitions}?tab=budget`} replace />} />
+          <Route path="/budget-settings" element={<Navigate to={`${paths.requisitions}?tab=budget`} replace />} />
+          <Route path="/workflows" element={<Navigate to={`${paths.requisitions}?tab=workflows`} replace />} />
+          <Route path="/procurement" element={<Navigate to={`${paths.finance}?tab=procurement`} replace />} />
+          <Route path="*" element={<ConfiguredMenuFallbackPage />} />
         </Route>
       </Route>
 

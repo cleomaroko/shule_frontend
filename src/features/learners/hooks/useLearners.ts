@@ -3,14 +3,20 @@ import { toast } from 'sonner'
 
 import { toUserMessage } from '@/api/errors'
 import { queryKeys } from '@/api/endpoints'
+import { useAuth } from '@/auth/useAuth'
 import { learnersApi } from '@/features/learners/api/learners.api'
 import type { BulkPromotionBody, BulkRollbackBody, DemotionBody, LearnerWriteBody } from '@/features/learners/types/learner.types'
 import { logger } from '@/lib/logger'
 
-export function useLearnerList() {
+export function useLearnerList(enabled = true) {
+  const { user } = useAuth()
+  const canViewLearners = Boolean(
+    user?.permissions?.includes('LEARNERS_VIEW') || user?.permissions?.includes('LEARNERS_MANAGE'),
+  )
   return useQuery({
     queryKey: queryKeys.learners.all,
     queryFn: learnersApi.list,
+    enabled: enabled && canViewLearners,
   })
 }
 

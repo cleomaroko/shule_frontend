@@ -24,9 +24,9 @@ export function AcademicsPage(): ReactNode {
   const rawTab = params.get('tab')
   const tab: AcademicTab = isTab(rawTab) ? rawTab : 'classes'
 
-  const canSetup = can(user?.role, 'academic:setup')
-  const canSubjects = can(user?.role, 'subject:write')
-  const canAssign = can(user?.role, 'assignment:write')
+  const canSetup = can(user?.role, 'academic:setup', user?.permissions)
+  const canSubjects = can(user?.role, 'subject:write', user?.permissions)
+  const canAssign = can(user?.role, 'assignment:write', user?.permissions)
 
   return (
     <div className="flex flex-col gap-6">

@@ -36,7 +36,7 @@ const PAGE_SIZE = 8
 
 export function HrReportsPanel(): ReactNode {
   const { user } = useAuth()
-  const canHr = can(user?.role, 'finance:access')
+  const canHr = can(user?.role, 'hr:manage', user?.permissions)
   const month = currentMonthRange()
   const filters = { startDate: month.start, endDate: month.end }
 

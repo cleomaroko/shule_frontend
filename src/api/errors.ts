@@ -6,7 +6,8 @@
  * - `offline`    the browser reports no connectivity.
  * - `network`    the request never produced a response (backend down, DNS, CORS).
  * - `timeout`    the request was aborted before the backend answered.
- * - `unauthorized` the backend rejected the credentials/token (401/403).
+ * - `unauthorized` the supplied credentials/token are missing or invalid (401).
+ * - `forbidden`    the account is valid but lacks permission (403).
  * - `notFound`   the endpoint does not exist (404).
  * - `server`     the backend raised an unhandled error (5xx).
  * - `unknown`    anything else, including malformed response bodies.
@@ -17,6 +18,7 @@ export type ApiErrorKind =
   | 'network'
   | 'timeout'
   | 'unauthorized'
+  | 'forbidden'
   | 'notFound'
   | 'server'
   | 'unknown'
@@ -71,6 +73,7 @@ export const GENERIC_ERROR_MESSAGES: Record<Exclude<ApiErrorKind, 'business'>, s
   network: 'We could not reach the Dira 365 server. Please try again in a moment.',
   timeout: 'The request took too long to complete. Please try again.',
   unauthorized: 'Your session has expired. Please sign in again.',
+  forbidden: 'You do not have permission to perform this action.',
   notFound: 'That feature is unavailable right now. Please contact your administrator.',
   server: 'Something went wrong on our end. Please try again shortly.',
   unknown: 'Something unexpected happened. Please try again.',

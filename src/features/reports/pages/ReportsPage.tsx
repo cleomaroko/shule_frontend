@@ -57,7 +57,7 @@ function tabFromParam(value: string | null, canUsage: boolean): ReportTab {
 export function ReportsPage(): ReactNode {
   useDocumentTitle('Reports and analysis')
   const { user } = useAuth()
-  const canUsage = can(user?.role, 'system:analytics') || can(user?.role, 'system:super')
+  const canUsage = can(user?.role, 'system:analytics', user?.permissions) || can(user?.role, 'system:super', user?.permissions)
   const [params, setParams] = useSearchParams()
   const tab = tabFromParam(params.get('tab'), canUsage)
 

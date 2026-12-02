@@ -27,7 +27,7 @@ export function setAuthTokenProvider(provider: TokenProvider): void {
   tokenProvider = provider
 }
 
-/** Registers the callback used to tear down the session on a 401/403. */
+/** Registers the callback used to tear down the session after a 401. */
 export function setUnauthorizedHandler(handler: UnauthorizedHandler): void {
   unauthorizedHandler = handler
 }
@@ -60,8 +60,12 @@ function normaliseAxiosError(error: AxiosError): ApiError {
 
   const { status } = error.response
 
-  if (status === 401 || status === 403) {
+  if (status === 401) {
     return new ApiError({ kind: 'unauthorized', message: 'Not authorised', status, detail, cause: error })
+  }
+
+  if (status === 403) {
+    return new ApiError({ kind: 'forbidden', message: 'Insufficient permission', status, detail, cause: error })
   }
 
   if (status === 404) {
@@ -82,7 +86,7 @@ httpClient.interceptors.response.use(
       ? normaliseAxiosError(error)
       : new ApiError({ kind: 'unknown', message: 'Unexpected failure', detail: error, cause: error })
 
-    if (apiError.kind === 'unauthorized') {
+    if (apiError.kind === 'unauthorized' && apiError.status === 401) {
       unauthorizedHandler()
     }
 

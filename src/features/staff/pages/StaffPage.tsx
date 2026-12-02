@@ -31,7 +31,7 @@ const GROUPS: Array<{ id: StaffListKind; label: string }> = [
 export function StaffPage(): ReactNode {
   useDocumentTitle('Staff')
   const { user } = useAuth()
-  const canWrite = can(user?.role, 'staff:write')
+  const canWrite = can(user?.role, 'staff:write', user?.permissions)
   const [kind, setKind] = useState<StaffListKind>('all')
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)

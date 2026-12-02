@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 
 import { TextareaField } from '@/components/forms/TextareaField'
 import { TextField } from '@/components/forms/TextField'
+import { SelectField } from '@/components/forms/SelectField'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -18,7 +19,7 @@ import {
   type WorkflowActionPayload,
 } from '@/features/requisitions/types/requisition.types'
 
-export type WorkflowKind = 'review' | 'approve' | 'reject'
+export type WorkflowKind = 'review' | 'approve' | 'send-back' | 'reject'
 
 export interface WorkflowActionDialogProps {
   kind: WorkflowKind | null
@@ -30,14 +31,19 @@ export interface WorkflowActionDialogProps {
 
 const COPY: Record<WorkflowKind, { title: string; description: string; confirm: string }> = {
   review: {
-    title: 'Review requisition',
-    description: 'Marks a submitted requisition as reviewed. Add a comment for the approver.',
-    confirm: 'Mark reviewed',
+    title: 'Approve current step',
+    description: 'Approves this workflow step and routes the requisition to the next approver.',
+    confirm: 'Approve step',
   },
   approve: {
-    title: 'Approve requisition',
+    title: 'Approve current step',
     description: 'If you leave the amount blank, the backend uses the estimated total.',
-    confirm: 'Approve',
+    confirm: 'Approve step',
+  },
+  'send-back': {
+    title: 'Send back for revision',
+    description: 'Choose who should receive this requisition and explain what must be revised.',
+    confirm: 'Send back',
   },
   reject: {
     title: 'Reject requisition',
@@ -55,12 +61,14 @@ export function WorkflowActionDialog({
 }: WorkflowActionDialogProps): ReactNode {
   const [comment, setComment] = useState('')
   const [amount, setAmount] = useState('')
+  const [returnTarget, setReturnTarget] = useState<'INITIATOR' | 'PREVIOUS_STEP'>('INITIATOR')
   const [error, setError] = useState('')
 
   useEffect(() => {
     if (kind && requisition) {
       setComment('')
       setAmount(requisition.totalEstimatedAmount != null ? String(asMoney(requisition.totalEstimatedAmount)) : '')
+      setReturnTarget('INITIATOR')
       setError('')
     }
   }, [kind, requisition])
@@ -72,13 +80,17 @@ export function WorkflowActionDialog({
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
     const trimmed = comment.trim()
-    if (kind === 'reject' && !trimmed) {
-      setError('A rejection reason is required.')
+    if ((kind === 'reject' || kind === 'send-back') && !trimmed) {
+      setError(kind === 'reject' ? 'A rejection reason is required.' : 'A reason is required.')
       return
     }
     setError('')
     if (kind === 'reject') {
       onSubmit({ reason: trimmed })
+      return
+    }
+    if (kind === 'send-back') {
+      onSubmit({ reason: trimmed, returnTarget })
       return
     }
     const body: WorkflowActionPayload = {}
@@ -115,8 +127,20 @@ export function WorkflowActionDialog({
               hint={`Estimated ${formatKes(requisition.totalEstimatedAmount)}`}
             />
           ) : null}
+          {kind === 'send-back' ? (
+            <SelectField
+              label="Return to"
+              value={returnTarget}
+              onChange={(value) => setReturnTarget(value as 'INITIATOR' | 'PREVIOUS_STEP')}
+              options={[
+                { value: 'INITIATOR', label: 'Initiator' },
+                { value: 'PREVIOUS_STEP', label: 'Previous workflow step' },
+              ]}
+              allowEmpty={false}
+            />
+          ) : null}
           <TextareaField
-            label={kind === 'reject' ? 'Reason' : 'Comment'}
+            label={kind === 'reject' || kind === 'send-back' ? 'Reason' : 'Comment'}
             name="workflow-comment"
             value={comment}
             onChange={(event) => setComment(event.target.value)}

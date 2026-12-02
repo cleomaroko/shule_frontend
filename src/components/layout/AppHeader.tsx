@@ -44,7 +44,7 @@ export function AppHeader({ user, onSignOut }: AppHeaderProps): ReactNode {
         <div className="hidden min-w-0 flex-1 lg:block">
           <p className="type-heading truncate">Welcome back, {greetingName}</p>
           <p className="type-caption truncate text-muted-foreground">
-            Signed in as {formatRoleLabel(user.role)}
+            Signed in as {user.roles?.length ? user.roles.join(', ') : formatRoleLabel(user.role)}
           </p>
         </div>
 

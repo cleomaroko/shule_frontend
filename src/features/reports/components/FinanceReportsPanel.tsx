@@ -14,7 +14,7 @@ import { Link } from 'react-router-dom'
 
 export function FinanceReportsPanel(): ReactNode {
   const { user } = useAuth()
-  const canFinance = can(user?.role, 'finance:access')
+  const canFinance = can(user?.role, 'finance:access', user?.permissions)
   const summary = useFinanceSummary(canFinance)
 
   if (!canFinance) {

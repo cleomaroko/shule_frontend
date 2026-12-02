@@ -47,10 +47,10 @@ const PAGE_SIZE = 12
 export function SystemPage(): ReactNode {
   useDocumentTitle('System')
   const { user } = useAuth()
-  const isSuper = can(user?.role, 'system:super')
-  const canAnalytics = can(user?.role, 'system:analytics')
-  const canAdmin = can(user?.role, 'staff:write')
-  const canCalendar = can(user?.role, 'academic:setup')
+  const isSuper = can(user?.role, 'system:super', user?.permissions)
+  const canAnalytics = can(user?.role, 'system:analytics', user?.permissions)
+  const canAdmin = can(user?.role, 'system:admin', user?.permissions)
+  const canCalendar = can(user?.role, 'academic:setup', user?.permissions)
   const [params, setParams] = useSearchParams()
 
   const defaultTab = canAnalytics ? 'analytics' : isSuper ? 'logs' : canAdmin ? 'campuses' : 'calendar'

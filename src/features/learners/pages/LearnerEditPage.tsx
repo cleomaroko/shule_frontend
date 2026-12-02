@@ -14,7 +14,7 @@ import { paths } from '@/routes/paths'
 export function LearnerEditPage(): ReactNode {
   useDocumentTitle('Edit learner')
   const { user } = useAuth()
-  const canWrite = can(user?.role, 'learner:write')
+  const canWrite = can(user?.role, 'learner:write', user?.permissions)
   const params = useParams()
   const id = Number(params.id)
   const { learner, isLoading, isError, error, isMissing, refetch } = useLearner(Number.isFinite(id) ? id : undefined)

@@ -38,8 +38,8 @@ import { displayValue, formatDate, formatKes, todayIso } from '@/lib/format'
 export function ProjectsPage(): ReactNode {
   useDocumentTitle('Projects')
   const { user } = useAuth()
-  const canWrite = can(user?.role, 'project:write')
-  const canExpense = can(user?.role, 'project:expense')
+  const canWrite = can(user?.role, 'project:write', user?.permissions)
+  const canExpense = can(user?.role, 'project:expense', user?.permissions)
   const projects = useProjectList()
   const departments = useDepartments()
   const approved = useRequisitionList({ status: 'APPROVED' })

@@ -10,6 +10,17 @@ export const endpoints = {
     forgotPassword: "/auth/forgot-password",
     resetPassword: "/auth/reset-password",
   },
+  rbac: {
+    myAccess: "/rbac/my-access",
+    permissions: "/rbac/permissions",
+    roles: "/rbac/roles",
+    roleById: (id: number) => `/rbac/roles/${id}`,
+    users: "/rbac/users",
+    userAccess: (userId: number) => `/rbac/users/${userId}/access`,
+    menus: "/rbac/menus",
+    menuById: (id: number) => `/rbac/menus/${id}`,
+    reorderMenus: "/rbac/menus/reorder",
+  },
   staff: {
     /** GET paginated `StaffDto` page. Query: page, size. No passwords or bank fields. */
     list: "/staff",
@@ -200,15 +211,22 @@ export const endpoints = {
     contractStatus: (id: number) => `/suppliers/contracts/${id}/status`,
   },
   requisitions: {
-    /** GET wrapped. Optional query: status, type, campusId, departmentId, costCenterId, staffId, startDate, endDate. */
+    /** GET wrapped. Optional query includes status/type/categoryId/pipelineId/termId/campusId/departmentId/costCenterId/accountId/staffId, amount/date range, and search. */
     list: "/requisitions",
     /** GET wrapped. Requires Authorization. Resolves staff via workEmail == JWT username. */
     mine: "/requisitions/my-requisitions",
+    pendingApprovals: "/requisitions/my-pending-approvals",
+    cashAccountability: "/requisitions/cash-accountability",
     byId: (id: number) => `/requisitions/${id}`,
+    details: (id: number) => `/requisitions/${id}/details`,
     /** GET wrapped `RequisitionReportSummary`. Same filters as list. */
     summary: "/requisitions/reports/summary",
-    /** POST wrapped. Requires Authorization. Status is forced SUBMITTED. */
+    /** POST wrapped. Requires Authorization. Supports workflow/category/pipeline/term/account fields and optional documentUrl; saveAsDraft controls DRAFT vs workflow submission. */
     create: "/requisitions",
+    approveStep: (id: number) => `/requisitions/${id}/approve-step`,
+    sendBack: (id: number) => `/requisitions/${id}/send-back`,
+    release: (id: number) => `/requisitions/${id}/release`,
+    attachSupport: (id: number) => `/requisitions/${id}/attach-support`,
     review: (id: number) => `/requisitions/${id}/review`,
     approve: (id: number) => `/requisitions/${id}/approve`,
     receive: (id: number) => `/requisitions/${id}/receive`,
@@ -216,6 +234,22 @@ export const endpoints = {
     /** GET wrapped. POST/PUT/DELETE wrapped. Auth header on writes for audit. No role check. */
     costCenters: "/requisitions/cost-centers",
     costCenterById: (id: number) => `/requisitions/cost-centers/${id}`,
+  },
+  budget: {
+    monitor: "/budget/monitor",
+    accounts: "/budget/accounts",
+    template: "/budget/template",
+    import: "/budget/import",
+  },
+  workflows: {
+    roles: "/workflows/roles",
+    roleById: (id: number) => `/workflows/roles/${id}`,
+    categories: "/workflows/categories",
+    categoryById: (id: number) => `/workflows/categories/${id}`,
+    pipelines: "/workflows/pipelines",
+    pipelineById: (id: number) => `/workflows/pipelines/${id}`,
+    list: "/workflows",
+    byId: (id: number) => `/workflows/${id}`,
   },
   attendance: {
     /** POST wrapped. Requires Authorization. Year/term default to current if omitted. */
@@ -280,6 +314,27 @@ export const endpoints = {
     gradingById: (id: number) => `/exams/grading/${id}`,
   },
   fees: {
+    /** GET/POST wrapped. GET accepts optional termId; POST creates a structure. */
+    structures: "/finance/fees/structures",
+    structureById: (id: number) => `/finance/fees/structures/${id}`,
+    /** GET wrapped setup status. Optional termId and notifyIfMissing query parameters. */
+    setupStatus: "/finance/fees/setup-status",
+    /** GET/POST wrapped campus payment accounts. GET accepts optional campusId. */
+    campusBanks: "/finance/fees/campus-banks",
+    /** GET/POST wrapped extra-skill catalog. */
+    catalog: "/finance/fees/catalog",
+    /** POST wrapped; termId, campusId, learnerId, dueDate, notifyParents are query parameters. */
+    generateTermInvoices: "/finance/fees/invoices/generate-term",
+    /** POST wrapped extra-skill invoice. */
+    extraSkillInvoice: "/finance/fees/invoices/extra-skill",
+    /** GET wrapped learner invoice list. */
+    learnerInvoices: (learnerId: number) => `/finance/fees/invoices/learner/${learnerId}`,
+    /** GET wrapped receipts; optional campusId and status filters. */
+    receipts: "/finance/fees/receipts",
+    /** POST wrapped receipt creation. */
+    createReceipt: "/finance/fees/receipts",
+    /** POST wrapped allocation; the backend emails the receipt after allocation. */
+    allocateReceipt: (id: number) => `/finance/fees/receipts/${id}/allocate`,
     /** POST wrapped. Optional query `termId`. No Authorization parameter. */
     pay: "/finance/fees/pay",
     /**
@@ -332,6 +387,23 @@ export const endpoints = {
     summary: "/finance/reports/summary",
     /** PATCH wrapped. Finance access. Query `status=PAID`. */
     payrollStatus: (id: number) => `/finance/payroll/${id}/status`,
+    payablesDashboard: "/finance/payables/dashboard",
+    payablesInvoices: "/finance/payables/invoices",
+    payablesInvoicePayment: (id: number) => `/finance/payables/invoices/${id}/pay`,
+    payablesPayments: "/finance/payables/payments",
+  },
+  procurement: {
+    needsAction: "/procurement/needs-action",
+    rfqs: "/procurement/rfqs",
+    rfqById: (id: number) => `/procurement/rfqs/${id}`,
+    issueRfq: (id: number) => `/procurement/rfqs/${id}/issue`,
+    rfqQuotations: (id: number) => `/procurement/rfqs/${id}/quotations`,
+    awardRfq: (id: number) => `/procurement/rfqs/${id}/award`,
+    purchaseOrders: "/procurement/pos",
+    purchaseOrderById: (id: number) => `/procurement/pos/${id}`,
+    financeReview: (id: number) => `/procurement/pos/${id}/finance-review`,
+    sendPurchaseOrder: (id: number) => `/procurement/pos/${id}/send`,
+    receiveGoods: (id: number) => `/procurement/pos/${id}/receive`,
   },
   forms: {
     /** GET/POST wrapped. */
@@ -496,10 +568,26 @@ export const queryKeys = {
     list: (params: Record<string, string | number>) =>
       ["requisitions", "list", params] as const,
     mine: (username: string) => ["requisitions", "mine", username] as const,
+    pendingApprovals: ["requisitions", "pending-approvals"] as const,
+    cashAccountability: (campusId?: number) =>
+      ["requisitions", "cash-accountability", campusId ?? "all"] as const,
     detail: (id: number) => ["requisitions", "detail", id] as const,
+    details: (id: number) => ["requisitions", "details", id] as const,
     summary: (params: Record<string, string | number>) =>
       ["requisitions", "summary", params] as const,
     costCenters: ["requisitions", "cost-centers"] as const,
+  },
+  budget: {
+    monitor: (params: Record<string, string | number>) =>
+      ["budget", "monitor", params] as const,
+    accounts: (costCenterId?: number) =>
+      ["budget", "accounts", costCenterId ?? "all"] as const,
+  },
+  workflows: {
+    all: ["workflows"] as const,
+    roles: ["workflows", "roles"] as const,
+    categories: ["workflows", "categories"] as const,
+    pipelines: ["workflows", "pipelines"] as const,
   },
   attendance: {
     report: (params: Record<string, string | number>) =>
@@ -561,11 +649,36 @@ export const queryKeys = {
     emailUsage: ["system", "email-usage"] as const,
     analytics: ["system", "analytics"] as const,
   },
+  rbac: {
+    permissions: ["rbac", "permissions"] as const,
+    roles: ["rbac", "roles"] as const,
+    users: ["rbac", "users"] as const,
+    menus: ["rbac", "menus"] as const,
+  },
   fees: {
     balance: (learnerId: number) => ["fees", "balance", learnerId] as const,
+    structures: (termId?: number) => ["fees", "structures", termId ?? 0] as const,
+    setupStatus: (termId?: number) => ["fees", "setup-status", termId ?? 0] as const,
+    campusBanks: (campusId?: number) => ["fees", "campus-banks", campusId ?? 0] as const,
+    catalog: ["fees", "catalog"] as const,
+    receipts: (filters: { campusId?: number; status?: string }) =>
+      ["fees", "receipts", filters] as const,
+    learnerInvoices: (learnerId: number) =>
+      ["fees", "learner-invoices", learnerId] as const,
   },
   finance: {
     summary: ["finance", "summary"] as const,
+    payablesDashboard: (campusId?: number) =>
+      ["finance", "payables-dashboard", campusId ?? 0] as const,
+    payablesPayments: ["finance", "payables-payments"] as const,
+  },
+  procurement: {
+    needsAction: ["procurement", "needs-action"] as const,
+    rfqs: ["procurement", "rfqs"] as const,
+    rfq: (id: number) => ["procurement", "rfq", id] as const,
+    purchaseOrders: (status?: string) =>
+      ["procurement", "purchase-orders", status ?? "all"] as const,
+    purchaseOrder: (id: number) => ["procurement", "purchase-order", id] as const,
   },
   hr: {
     myAppraisals: ["hr", "my-appraisals"] as const,

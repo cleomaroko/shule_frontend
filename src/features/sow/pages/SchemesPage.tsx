@@ -55,7 +55,7 @@ const FILTER_LABELS: Record<SowFilterDimension, string> = {
 export function SchemesPage(): ReactNode {
   useDocumentTitle('Schemes of work')
   const { user } = useAuth()
-  const canUpload = can(user?.role, 'sow:upload')
+  const canUpload = can(user?.role, 'sow:upload', user?.permissions)
   const [dimension, setDimension] = useState<SowFilterDimension | ''>('')
   const [filterValue, setFilterValue] = useState('')
   const [query, setQuery] = useState('')

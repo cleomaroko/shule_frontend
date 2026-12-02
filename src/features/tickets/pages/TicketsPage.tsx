@@ -43,8 +43,8 @@ function isTab(value: string | null): value is TicketTab {
 export function TicketsPage(): ReactNode {
   useDocumentTitle('Tickets')
   const { user } = useAuth()
-  const canCreate = can(user?.role, 'ticket:create')
-  const canManage = can(user?.role, 'ticket:manage')
+  const canCreate = can(user?.role, 'ticket:create', user?.permissions)
+  const canManage = can(user?.role, 'ticket:manage', user?.permissions)
   const [params, setParams] = useSearchParams()
   const tab: TicketTab = isTab(params.get('tab')) ? (params.get('tab') as TicketTab) : 'mine'
   const tickets = useTicketList()

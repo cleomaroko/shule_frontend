@@ -47,7 +47,7 @@ const PAGE_SIZE = 10
 export function VisitorsPage(): ReactNode {
   useDocumentTitle('Visitors')
   const { user } = useAuth()
-  const canWrite = can(user?.role, 'visitor:write')
+  const canWrite = can(user?.role, 'visitor:write', user?.permissions)
   const [params, setParams] = useSearchParams()
   const rawTab = params.get('tab')
   const tab = rawTab === 'lookups' || rawTab === 'mine' || rawTab === 'alerts' ? rawTab : 'log'

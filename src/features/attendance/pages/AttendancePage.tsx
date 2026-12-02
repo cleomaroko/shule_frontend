@@ -50,8 +50,8 @@ export function AttendancePage(): ReactNode {
   const [params, setParams] = useSearchParams()
   const rawTab = params.get('tab')
   const tab: AttendanceTab = isTab(rawTab) ? rawTab : 'register'
-  const canWrite = can(user?.role, 'attendance:write')
-  const canSettings = can(user?.role, 'attendance:settings')
+  const canWrite = can(user?.role, 'attendance:write', user?.permissions)
+  const canSettings = can(user?.role, 'attendance:settings', user?.permissions)
 
   return (
     <div className="flex flex-col gap-6">

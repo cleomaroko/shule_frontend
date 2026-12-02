@@ -19,6 +19,7 @@ import {
   requisitionTypeLabel,
   statusBadgeVariant,
   type Requisition,
+  type RequisitionDetails,
   type RequisitionItem,
 } from '@/features/requisitions/types/requisition.types'
 import { displayValue, formatDate, formatDateTime, formatPersonName } from '@/lib/format'
@@ -28,11 +29,15 @@ export interface RequisitionDetailDialogProps {
   canReview?: boolean
   canApprove?: boolean
   canReceive?: boolean
+  canRelease?: boolean
+  details?: RequisitionDetails
   onOpenChange: (open: boolean) => void
   onReview?: () => void
   onApprove?: () => void
-  onReceive?: () => void
   onReject?: () => void
+  onSendBack?: () => void
+  onRelease?: () => void
+  onAttachSupport?: () => void
 }
 
 function staffName(staff: Requisition['createdBy']): string {
@@ -45,18 +50,25 @@ export function RequisitionDetailDialog({
   canReview = false,
   canApprove = false,
   canReceive = false,
+  canRelease = false,
+  details,
   onOpenChange,
   onReview,
   onApprove,
-  onReceive,
   onReject,
+  onSendBack,
+  onRelease,
+  onAttachSupport,
 }: RequisitionDetailDialogProps): ReactNode {
   const items = requisition?.items ?? []
   const status = requisition?.status
-  const showReview = canReview && status === 'SUBMITTED'
-  const showApprove = canApprove && status === 'REVIEWED'
-  const showReceive = canReceive && status === 'APPROVED'
-  const showReject = (canReview || canApprove) && (status === 'SUBMITTED' || status === 'REVIEWED')
+  const activeApproval = status === 'SUBMITTED' || status === 'IN_APPROVAL' || status === 'REVIEWED'
+  const showReview = canReview && !canApprove && activeApproval
+  const showApprove = canApprove && activeApproval
+  const showReject = (canReview || canApprove) && activeApproval
+  const showSendBack = (canReview || canApprove) && activeApproval
+  const showRelease = canRelease && (status === 'APPROVED' || status === 'DISBURSED')
+  const showAttachSupport = (canRelease || canReceive) && status === 'DISBURSED'
 
   const columns: Array<DataColumn<RequisitionItem>> = [
     {
@@ -108,6 +120,68 @@ export function RequisitionDetailDialog({
                 <dt>Campus</dt>
                 <dd className="font-medium text-foreground">{displayValue(requisition.campus?.name)}</dd>
               </div>
+              <section className="space-y-3">
+                <div>
+                  <h3 className="type-heading">Workflow timeline</h3>
+                  {details ? (
+                    details.steps.length ? (
+                      <ol className="mt-3 space-y-3 border-l border-border pl-4">
+                        {details.steps.map((step) => (
+                          <li key={step.id} className="relative">
+                            <span className="absolute -left-[1.32rem] top-1.5 size-2 rounded-full bg-primary" />
+                            <p className="type-label font-medium text-foreground">
+                              Step {step.stepOrder ?? '—'} · {step.stepTitle ?? 'Workflow action'}
+                              {step.status ? ` · ${step.status.replaceAll('_', ' ')}` : ''}
+                            </p>
+                            {step.instructionNote ? (
+                              <p className="type-caption mt-1 text-muted-foreground">{step.instructionNote}</p>
+                            ) : null}
+                            {step.actedAt ? (
+                              <p className="type-caption mt-1 text-muted-foreground">
+                                {step.actedByUsername ?? 'Approver'} · {formatDateTime(step.actedAt)}
+                              </p>
+                            ) : null}
+                            {step.comment ? <p className="type-caption mt-1">{step.comment}</p> : null}
+                          </li>
+                        ))}
+                      </ol>
+                    ) : (
+                      <p className="type-caption mt-2 text-muted-foreground">No workflow actions recorded yet.</p>
+                    )
+                  ) : (
+                    <p className="type-caption mt-2 text-muted-foreground">Loading workflow history…</p>
+                  )}
+                </div>
+                <div>
+                  <h3 className="type-heading">Disbursements</h3>
+                  {details?.disbursements.length ? (
+                    <div className="mt-2 space-y-2">
+                      {details.disbursements.map((entry) => (
+                        <div key={entry.id} className="rounded-lg border border-border p-3">
+                          <p className="type-label font-medium">
+                            {formatKes(entry.amountReleased)} · {entry.paymentMethod ?? 'Payment method not recorded'}
+                          </p>
+                          <p className="type-caption mt-1 text-muted-foreground">
+                            {entry.releasedAt ? formatDateTime(entry.releasedAt) : 'Release date unavailable'}
+                            {entry.referenceNumber ? ` · Ref ${entry.referenceNumber}` : ''}
+                          </p>
+                          {entry.notes ? <p className="type-caption mt-1">{entry.notes}</p> : null}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="type-caption mt-2 text-muted-foreground">No funds have been released.</p>
+                  )}
+                </div>
+              </section>
+              {requisition.proofOfPaymentUrl ? (
+                <p className="type-caption break-all">
+                  Proof of payment:{' '}
+                  <a className="text-primary underline-offset-2 hover:underline" href={requisition.proofOfPaymentUrl} target="_blank" rel="noreferrer">
+                    {requisition.proofOfPaymentUrl}
+                  </a>
+                </p>
+              ) : null}
               <div>
                 <dt>Department</dt>
                 <dd className="font-medium text-foreground">{displayValue(requisition.department?.name)}</dd>
@@ -226,17 +300,27 @@ export function RequisitionDetailDialog({
           ) : null}
           {showReview && onReview ? (
             <Button type="button" onClick={onReview}>
-              Review
+              Approve step
             </Button>
           ) : null}
           {showApprove && onApprove ? (
             <Button type="button" onClick={onApprove}>
-              Approve
+              Approve step
             </Button>
           ) : null}
-          {showReceive && onReceive ? (
-            <Button type="button" onClick={onReceive}>
-              Confirm receipt
+          {showSendBack && onSendBack ? (
+            <Button type="button" variant="outline" onClick={onSendBack}>
+              Send back
+            </Button>
+          ) : null}
+          {showRelease && onRelease ? (
+            <Button type="button" onClick={onRelease}>
+              Release funds
+            </Button>
+          ) : null}
+          {showAttachSupport && onAttachSupport ? (
+            <Button type="button" onClick={onAttachSupport}>
+              Attach support / POP
             </Button>
           ) : null}
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

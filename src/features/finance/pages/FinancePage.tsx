@@ -21,6 +21,8 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useFinanceMutations, useFinanceSummary } from '@/features/finance/hooks/useFinance'
+import { ProcurementPanel } from '@/features/finance/components/ProcurementPanel'
+import { PayablesPanel } from '@/features/finance/components/PayablesPanel'
 import { useHrMutations, useHrPayroll, usePayrollSummary } from '@/features/hr/hooks/useHr'
 import { payrollBadgeVariant, payrollStatusLabel, staffDisplayName, type PayrollRecord } from '@/features/hr/types/hr.types'
 import {
@@ -29,9 +31,9 @@ import {
   PO_PAYMENT_METHODS,
   poBadgeVariant,
   poStatusLabel,
-  type CaptureInvoicePayload,
   type CreatePurchaseOrderPayload,
   type Invoice,
+  type LegacyCaptureInvoicePayload,
   type PurchaseOrder,
 } from '@/features/finance/types/finance.types'
 import { BreakdownCard, ReportSection, StatGrid } from '@/features/reports/components/ReportPrimitives'
@@ -42,7 +44,7 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { displayValue, todayIso } from '@/lib/format'
 import { paths } from '@/routes/paths'
 
-const TABS = ['summary', 'orders', 'invoices', 'payroll'] as const
+const TABS = ['summary', 'procurement', 'payables', 'orders', 'invoices', 'payroll'] as const
 type FinanceTab = (typeof TABS)[number]
 
 function isTab(value: string | null): value is FinanceTab {
@@ -52,8 +54,8 @@ function isTab(value: string | null): value is FinanceTab {
 export function FinancePage(): ReactNode {
   useDocumentTitle('Finance')
   const { user } = useAuth()
-  const canFinance = can(user?.role, 'finance:access')
-  const canProcurement = can(user?.role, 'procurement:access')
+  const canFinance = can(user?.role, 'finance:access', user?.permissions)
+  const canProcurement = can(user?.role, 'procurement:access', user?.permissions)
   const [params, setParams] = useSearchParams()
   const rawTab = params.get('tab')
   const tab: FinanceTab = isTab(rawTab) ? rawTab : 'summary'
@@ -78,25 +80,32 @@ export function FinancePage(): ReactNode {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Finance"
-        description="Create purchase orders, approve them, capture supplier invoices, and record payments. There is no list endpoint for POs or invoices."
+        description="Manage sourcing, LPO approvals and receiving, supplier payables, and payroll."
       />
       <Alert variant="info">
-        <AlertTitle>Controller limits</AlertTitle>
+        <AlertTitle>Legacy PO and invoice forms</AlertTitle>
         <AlertDescription>
-          Create PO requires procurement access and is saved as Pending finance approval (not Draft). Approve, invoice
-          capture, invoice payment, and the summary report require finance access. After a successful create you keep
-          that record on this page; reload and you will need the PO or invoice id.
+          Use Procurement workflow and Payables for the current requisition-to-LPO and supplier invoice APIs. The legacy
+          forms below call the older finance routes and do not provide persistent lists.
         </AlertDescription>
       </Alert>
       <Tabs value={tab} onValueChange={(value) => setParams({ tab: value }, { replace: true })}>
-        <TabsList>
+        <TabsList className="flex h-auto flex-wrap">
           <TabsTrigger value="summary">Summary</TabsTrigger>
-          <TabsTrigger value="orders">Purchase orders</TabsTrigger>
-          <TabsTrigger value="invoices">Invoices</TabsTrigger>
+          <TabsTrigger value="procurement">Procurement workflow</TabsTrigger>
+          <TabsTrigger value="payables">Payables</TabsTrigger>
+          <TabsTrigger value="orders">Legacy PO form</TabsTrigger>
+          <TabsTrigger value="invoices">Legacy invoices</TabsTrigger>
           <TabsTrigger value="payroll">Payroll</TabsTrigger>
         </TabsList>
         <TabsContent value="summary">
           <SummaryPanel canFinance={canFinance} />
+        </TabsContent>
+        <TabsContent value="procurement">
+          <ProcurementPanel canProcurement={canProcurement} canFinance={canFinance} />
+        </TabsContent>
+        <TabsContent value="payables">
+          <PayablesPanel />
         </TabsContent>
         <TabsContent value="orders">
           <OrdersPanel
@@ -564,7 +573,7 @@ function InvoicesPanel({
     } catch {
       return
     }
-    const body: CaptureInvoicePayload = {
+    const body: LegacyCaptureInvoicePayload = {
       purchaseOrder: { id: parsedPo },
       invoiceNumber: invoiceNumber.trim(),
       totalAmount: parsedTotal,

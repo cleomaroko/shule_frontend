@@ -8,13 +8,17 @@ import { useAuth } from '@/auth/useAuth'
 import { DataTable, type DataColumn } from '@/components/data/DataTable'
 import { FilterChip, SearchField } from '@/components/data/FilterBar'
 import { NamedLookupManager } from '@/components/data/NamedLookupManager'
-import { ConfirmDialog } from '@/components/feedback/ConfirmDialog'
 import { EmptyState, ErrorState, PageHeader } from '@/components/feedback/PageStates'
 import { SelectField } from '@/components/forms/SelectField'
 import { TextField } from '@/components/forms/TextField'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useAcademicTermList } from '@/features/academic/hooks/useAcademic'
+import { BudgetMonitorPanel } from '@/features/requisitions/components/BudgetMonitorPanel'
+import { CashAccountabilityPanel, PendingApprovalsPanel } from '@/features/requisitions/components/RequisitionWorklists'
+import { RequisitionOperationDialog, type RequisitionOperation } from '@/features/requisitions/components/RequisitionOperationDialog'
+import { WorkflowSettingsPanel } from '@/features/requisitions/components/WorkflowSettingsPanel'
 import { useCampuses, useDepartments } from '@/features/lookups/useLookups'
 import { RequisitionDetailDialog } from '@/features/requisitions/components/RequisitionDetailDialog'
 import { RequisitionDialog } from '@/features/requisitions/components/RequisitionDialog'
@@ -25,7 +29,7 @@ import {
 import {
   useCostCenters,
   useMyRequisitions,
-  useRequisition,
+  useRequisitionDetails,
   useRequisitionList,
   useRequisitionMutations,
 } from '@/features/requisitions/hooks/useRequisitions'
@@ -44,11 +48,21 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { displayValue, formatDate, formatPersonName } from '@/lib/format'
 
 const PAGE_SIZE = 10
-const TABS = ['all', 'mine', 'cost-centers'] as const
+const TABS = ['all', 'mine', 'approvals', 'cash-accountability', 'budget', 'cost-centers', 'workflows'] as const
 type PageTab = (typeof TABS)[number]
-const STATUS_FILTERS = ['all', 'SUBMITTED', 'REVIEWED', 'APPROVED', 'RECEIVED', 'REJECTED'] as const
+const STATUS_FILTERS = ['all', 'DRAFT', 'SUBMITTED', 'IN_APPROVAL', 'REVIEWED', 'RETURNED', 'APPROVED', 'DISBURSED', 'RECEIVED', 'COMPLETED', 'REJECTED'] as const
 
-function tabFromParam(value: string | null): PageTab {
+function tabFromParam(
+  value: string | null,
+  canConfigureWorkflows: boolean,
+  canManageDisbursements: boolean,
+  canApprove: boolean,
+  canManageBudget: boolean,
+): PageTab {
+  if (value === 'workflows' && !canConfigureWorkflows) return 'all'
+  if (value === 'cash-accountability' && !canManageDisbursements) return 'all'
+  if (value === 'approvals' && !canApprove) return 'all'
+  if ((value === 'budget' || value === 'cost-centers') && !canManageBudget) return 'all'
   return TABS.includes(value as PageTab) ? (value as PageTab) : 'all'
 }
 
@@ -64,9 +78,19 @@ export function RequisitionsPage(): ReactNode {
   useDocumentTitle('Requisitions')
   const { user } = useAuth()
   const [params, setParams] = useSearchParams()
-  const tab = tabFromParam(params.get('tab'))
-  const canCreate = can(user?.role, 'requisition:create')
-  const canSettings = can(user?.role, 'requisition:settings')
+  const canConfigureWorkflows = can(user?.role, 'workflow:configure', user?.permissions)
+  const canManageDisbursements = can(user?.role, 'requisition:release', user?.permissions)
+  const canApprove = can(user?.role, 'requisition:approve', user?.permissions)
+  const canManageBudget = can(user?.role, 'requisition:settings', user?.permissions)
+  const tab = tabFromParam(
+    params.get('tab'),
+    canConfigureWorkflows,
+    canManageDisbursements,
+    canApprove,
+    canManageBudget,
+  )
+  const canCreate = can(user?.role, 'requisition:create', user?.permissions)
+  const canSettings = can(user?.role, 'requisition:settings', user?.permissions)
 
   return (
     <div className="flex flex-col gap-6">
@@ -78,7 +102,11 @@ export function RequisitionsPage(): ReactNode {
         <TabsList>
           <TabsTrigger value="all">All</TabsTrigger>
           <TabsTrigger value="mine">Mine</TabsTrigger>
-          <TabsTrigger value="cost-centers">Cost centers</TabsTrigger>
+          {canApprove ? <TabsTrigger value="approvals">My pending approvals</TabsTrigger> : null}
+          {canManageDisbursements ? <TabsTrigger value="cash-accountability">Cash accountability</TabsTrigger> : null}
+          {canManageBudget ? <TabsTrigger value="budget">Budget monitor</TabsTrigger> : null}
+          {canManageBudget ? <TabsTrigger value="cost-centers">Cost centers</TabsTrigger> : null}
+          {canConfigureWorkflows ? <TabsTrigger value="workflows">Workflow settings</TabsTrigger> : null}
         </TabsList>
         <TabsContent value="all">
           <AllPanel canCreate={canCreate} />
@@ -86,9 +114,31 @@ export function RequisitionsPage(): ReactNode {
         <TabsContent value="mine">
           <MinePanel canCreate={canCreate} enabled={tab === 'mine'} />
         </TabsContent>
-        <TabsContent value="cost-centers">
-          <CostCentersPanel canWrite={canSettings} />
-        </TabsContent>
+        {canApprove ? (
+          <TabsContent value="approvals">
+            <PendingApprovalsPanel />
+          </TabsContent>
+        ) : null}
+        {canManageDisbursements ? (
+          <TabsContent value="cash-accountability">
+            <CashAccountabilityPanel />
+          </TabsContent>
+        ) : null}
+        {canManageBudget ? (
+          <>
+            <TabsContent value="budget">
+              <BudgetMonitorPanel />
+            </TabsContent>
+            <TabsContent value="cost-centers">
+              <CostCentersPanel canWrite={canSettings} />
+            </TabsContent>
+          </>
+        ) : null}
+        {canConfigureWorkflows ? (
+          <TabsContent value="workflows">
+            <WorkflowSettingsPanel />
+          </TabsContent>
+        ) : null}
       </Tabs>
     </div>
   )
@@ -253,16 +303,17 @@ function RequisitionTable({
   readUrlId?: boolean
 }): ReactNode {
   const { user } = useAuth()
-  const canReview = can(user?.role, 'requisition:review')
-  const canApprove = can(user?.role, 'requisition:approve')
-  const canReceive = can(user?.role, 'requisition:receive')
+  const canReview = can(user?.role, 'requisition:review', user?.permissions)
+  const canApprove = can(user?.role, 'requisition:approve', user?.permissions)
+  const canReceive = can(user?.role, 'requisition:receive', user?.permissions)
+  const canRelease = can(user?.role, 'requisition:release', user?.permissions)
   const [params, setParams] = useSearchParams()
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
   const [createOpen, setCreateOpen] = useState(false)
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [workflow, setWorkflow] = useState<WorkflowKind | null>(null)
-  const [pendingReceive, setPendingReceive] = useState(false)
+  const [operation, setOperation] = useState<RequisitionOperation | null>(null)
 
   const campuses = useCampuses()
   const departments = useDepartments()
@@ -271,8 +322,9 @@ function RequisitionTable({
   const items = useStoreItems()
   const units = useStoreUnits()
   const suppliers = useSupplierList()
+  const terms = useAcademicTermList()
   const mutations = useRequisitionMutations()
-  const detail = useRequisition(selectedId)
+  const details = useRequisitionDetails(selectedId)
 
   useEffect(() => {
     if (!readUrlId) return
@@ -305,7 +357,7 @@ function RequisitionTable({
   }, [query, list.data])
 
   const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
-  const selected = detail.data ?? (list.data ?? []).find((row) => row.id === selectedId) ?? null
+  const selected = details.data?.requisition ?? (list.data ?? []).find((row) => row.id === selectedId) ?? null
   const staffMissing = isStaffProfileMissing(list.error)
 
   const columns: Array<DataColumn<Requisition>> = [
@@ -333,7 +385,7 @@ function RequisitionTable({
   const closeDetail = () => {
     setSelectedId(null)
     setWorkflow(null)
-    setPendingReceive(false)
+    setOperation(null)
     if (params.get('id') && readUrlId) {
       const next = new URLSearchParams(params)
       next.delete('id')
@@ -345,6 +397,7 @@ function RequisitionTable({
     if (!selected) return
     if (workflow === 'review') mutations.review.mutate({ id: selected.id, body }, { onSuccess: () => setWorkflow(null) })
     if (workflow === 'approve') mutations.approve.mutate({ id: selected.id, body }, { onSuccess: () => setWorkflow(null) })
+    if (workflow === 'send-back') mutations.sendBack.mutate({ id: selected.id, body }, { onSuccess: () => setWorkflow(null) })
     if (workflow === 'reject') mutations.reject.mutate({ id: selected.id, body }, { onSuccess: () => setWorkflow(null) })
   }
 
@@ -442,6 +495,7 @@ function RequisitionTable({
         campuses={campuses.data ?? []}
         departments={departments.data ?? []}
         costCenters={costCenters.data ?? []}
+        terms={terms.data ?? []}
         stores={stores.data ?? []}
         items={items.data ?? []}
         units={units.data ?? []}
@@ -457,15 +511,19 @@ function RequisitionTable({
       />
       <RequisitionDetailDialog
         requisition={selected}
+        {...(details.data ? { details: details.data } : {})}
         canReview={canReview}
         canApprove={canApprove}
         canReceive={canReceive}
+        canRelease={canRelease}
         onOpenChange={(open) => {
           if (!open) closeDetail()
         }}
-        onReview={() => setWorkflow('review')}
+        onReview={() => setWorkflow('approve')}
         onApprove={() => setWorkflow('approve')}
-        onReceive={() => setPendingReceive(true)}
+        onSendBack={() => setWorkflow('send-back')}
+        onRelease={() => setOperation('release')}
+        onAttachSupport={() => setOperation('support')}
         onReject={() => setWorkflow('reject')}
       />
       <WorkflowActionDialog
@@ -477,22 +535,18 @@ function RequisitionTable({
         }}
         onSubmit={runWorkflow}
       />
-      <ConfirmDialog
-        open={pendingReceive}
-        onOpenChange={setPendingReceive}
-        title="Confirm receipt"
-        description={
-          selected
-            ? `Mark ${selected.requisitionNumber ?? 'this requisition'} as fulfilled or received. Only approved requisitions can be received.`
-            : 'Mark this requisition as received.'
-        }
-        confirmLabel="Confirm receipt"
-        confirmVariant="primary"
-        loadingLabel="Saving"
-        isConfirming={mutations.receive.isPending}
-        onConfirm={() => {
+      <RequisitionOperationDialog
+        operation={operation}
+        requisition={selected}
+        isSaving={mutations.release.isPending || mutations.attachSupport.isPending}
+        onOpenChange={(open) => { if (!open) setOperation(null) }}
+        onRelease={(body) => {
           if (!selected) return
-          mutations.receive.mutate(selected.id, { onSuccess: () => setPendingReceive(false) })
+          mutations.release.mutate({ id: selected.id, body }, { onSuccess: () => setOperation(null) })
+        }}
+        onAttachSupport={(url) => {
+          if (!selected) return
+          mutations.attachSupport.mutate({ id: selected.id, url }, { onSuccess: () => setOperation(null) })
         }}
       />
     </div>

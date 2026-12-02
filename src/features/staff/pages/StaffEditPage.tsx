@@ -15,7 +15,7 @@ import { paths } from '@/routes/paths'
 export function StaffEditPage(): ReactNode {
   useDocumentTitle('Edit staff')
   const { user } = useAuth()
-  const canWrite = can(user?.role, 'staff:write')
+  const canWrite = can(user?.role, 'staff:write', user?.permissions)
   const params = useParams()
   const id = Number(params.id)
   const { staff, isLoading, isError, error, isMissing, refetch } = useStaff(Number.isFinite(id) ? id : undefined)

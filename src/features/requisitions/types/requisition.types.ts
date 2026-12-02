@@ -18,9 +18,13 @@ export type RequisitionType = (typeof REQUISITION_TYPES)[number]
 export const REQUISITION_STATUSES = [
   'DRAFT',
   'SUBMITTED',
+  'IN_APPROVAL',
   'REVIEWED',
+  'RETURNED',
   'APPROVED',
+  'DISBURSED',
   'RECEIVED',
+  'COMPLETED',
   'REJECTED',
 ] as const
 
@@ -35,6 +39,65 @@ export type FulfillmentSource = (typeof FULFILLMENT_SOURCES)[number]
 export interface CostCenter {
   id: number
   name: string
+  code?: string | null
+  active?: boolean
+  department?: Department | null
+}
+
+export interface BudgetAccount {
+  id: number
+  code?: string | null
+  name: string
+  costCenter?: CostCenter | null
+}
+
+export interface WorkflowCategory {
+  id: number
+  code: string
+  name: string
+  description?: string | null
+  active: boolean
+}
+
+export interface ExecutionPipeline {
+  id: number
+  code: string
+  name: string
+  description?: string | null
+  affectsBudget: boolean
+  requiresCashAccountability: boolean
+  active: boolean
+}
+
+export interface WorkflowStep {
+  id?: number
+  stepOrder: number
+  stepTitle: string
+  allowedRoles: string
+  reviewerInstruction?: string | null
+  minAmountThreshold?: number | string | null
+  campusScoped: boolean
+  departmentScoped: boolean
+  canEditAmount: boolean
+}
+
+export interface WorkflowDefinition {
+  id: number
+  category: WorkflowCategory
+  pipeline: ExecutionPipeline
+  name: string
+  description?: string | null
+  active: boolean
+  steps: WorkflowStep[]
+}
+
+export interface WorkflowRole {
+  id: number
+  name: string
+  code?: string | null
+  description?: string | null
+  defaultScope?: string | null
+  permissions?: string[]
 }
 
 export type StaffRef = Pick<Staff, 'id' | 'firstName' | 'secondName' | 'lastName' | 'workEmail'>
@@ -60,12 +123,25 @@ export interface Requisition {
   campus?: Campus | null
   department?: Department | null
   costCenter?: CostCenter | null
+  budgetAccount?: BudgetAccount | null
+  term?: { id: number; name: string } | null
+  workflowCategory?: WorkflowCategory | null
+  executionPipeline?: ExecutionPipeline | null
   sourceStore?: Pick<StoreLocation, 'id' | 'name'> | null
   destinationStore?: Pick<StoreLocation, 'id' | 'name'> | null
   supplier?: Pick<Supplier, 'id' | 'name'> | null
   items?: RequisitionItem[] | null
   totalEstimatedAmount?: number | string | null
   approvedAmount?: number | string | null
+  disbursedAmount?: number | string | null
+  affectsBudget?: boolean
+  emergency?: boolean
+  currentStepOrder?: number | null
+  currentStepTitle?: string | null
+  currentAssignedRoles?: string | null
+  currentInstructionNote?: string | null
+  receiptDueAt?: string | null
+  proofOfPaymentUrl?: string | null
   documentUrl?: string | null
   purpose?: string | null
   rejectionReason?: string | null
@@ -85,14 +161,20 @@ export interface Requisition {
 export interface CreateRequisitionPayload {
   requisitionDate?: string
   type: RequisitionType
+  workflowCategoryCode: string
+  executionPipelineCode: string
+  termId: number
   campusId?: number
   departmentId?: number
   costCenterId?: number
+  budgetAccountId?: number
   sourceStoreId?: number
   destinationStoreId?: number
   supplierId?: number
   purpose: string
   documentUrl?: string
+  emergency: boolean
+  saveAsDraft: boolean
   items: CreateRequisitionItemPayload[]
 }
 
@@ -110,6 +192,74 @@ export interface WorkflowActionPayload {
   comment?: string
   approvedAmount?: number
   reason?: string
+  returnTarget?: 'INITIATOR' | 'PREVIOUS_STEP'
+}
+
+export interface PendingApproval {
+  requisition: Requisition
+  stepOrder: number
+  stepTitle: string
+  actionRequiredNote: string
+}
+
+export interface CashAccountabilityItem {
+  requisitionId: number
+  requisitionNumber: string
+  campus: string
+  requester: string
+  amount: number | string
+  disbursedAt?: string | null
+  receiptDueAt?: string | null
+  status: 'OVERDUE' | 'PENDING_RECEIPT' | string
+}
+
+export interface RequisitionDetails {
+  requisition: Requisition
+  steps: RequisitionStepLog[]
+  disbursements: RequisitionDisbursement[]
+}
+
+export interface RequisitionStepLog {
+  id: number
+  stepOrder?: number | null
+  stepTitle?: string | null
+  assignedRoles?: string | null
+  instructionNote?: string | null
+  status?: string | null
+  actedByUsername?: string | null
+  actedAt?: string | null
+  comment?: string | null
+  amountAtAction?: number | string | null
+}
+
+export interface RequisitionDisbursement {
+  id: number
+  amountReleased: number | string
+  paymentMethod?: string | null
+  referenceNumber?: string | null
+  receiptUrl?: string | null
+  notes?: string | null
+  releasedByUsername?: string | null
+  releasedAt?: string | null
+}
+
+export interface BudgetBucket {
+  name: string
+  allocated: number | string
+  actual: number | string
+  committed: number | string
+  pending: number | string
+  approved: number | string
+  available: number | string
+  utilizationPercent: number | string
+}
+
+export interface BudgetMonitor {
+  term: string
+  summary: BudgetBucket
+  byCostCenter: BudgetBucket[]
+  byAccount: BudgetBucket[]
+  byDepartment: BudgetBucket[]
 }
 
 /** Query params for `GET /api/requisitions` and `GET /api/requisitions/reports/summary`. */
@@ -119,6 +269,10 @@ export interface RequisitionQuery {
   campusId?: number
   departmentId?: number
   costCenterId?: number
+  accountId?: number
+  categoryId?: number
+  pipelineId?: number
+  termId?: number
   staffId?: number
   startDate?: string
   endDate?: string
@@ -157,12 +311,20 @@ export function requisitionStatusLabel(status: RequisitionStatus | null | undefi
       return 'Draft'
     case 'SUBMITTED':
       return 'Submitted'
+    case 'IN_APPROVAL':
+      return 'In approval'
     case 'REVIEWED':
       return 'Reviewed'
+    case 'RETURNED':
+      return 'Returned'
     case 'APPROVED':
       return 'Approved'
+    case 'DISBURSED':
+      return 'Disbursed'
     case 'RECEIVED':
       return 'Received'
+    case 'COMPLETED':
+      return 'Completed'
     case 'REJECTED':
       return 'Rejected'
     default:
@@ -216,11 +378,16 @@ export function statusBadgeVariant(status: RequisitionStatus | null | undefined)
   switch (status) {
     case 'APPROVED':
     case 'RECEIVED':
+    case 'COMPLETED':
+    case 'DISBURSED':
       return 'success' as const
     case 'REVIEWED':
+    case 'IN_APPROVAL':
       return 'warning' as const
     case 'REJECTED':
       return 'destructive' as const
+    case 'RETURNED':
+      return 'warning' as const
     case 'SUBMITTED':
       return 'primary' as const
     default:

@@ -12,7 +12,7 @@ import { paths } from '@/routes/paths'
 export function LearnerCreatePage(): ReactNode {
   useDocumentTitle('Add learner')
   const { user } = useAuth()
-  const canWrite = can(user?.role, 'learner:write')
+  const canWrite = can(user?.role, 'learner:write', user?.permissions)
   const { create } = useLearnerMutations()
   const navigate = useNavigate()
 

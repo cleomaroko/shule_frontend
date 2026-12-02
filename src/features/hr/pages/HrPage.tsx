@@ -54,7 +54,7 @@ const STAFF_TABS = ['self', 'biometric'] as const
 export function HrPage(): ReactNode {
   useDocumentTitle('Human resources')
   const { user } = useAuth()
-  const canManage = can(user?.role, 'finance:access')
+  const canManage = can(user?.role, 'hr:manage', user?.permissions)
   const hasStaffProfile = !hasRole(user?.role, 'ROLE_SUPER_ADMIN')
   const [params, setParams] = useSearchParams()
   const requested = params.get('tab')
@@ -78,7 +78,7 @@ export function HrPage(): ReactNode {
           </TabsList>
         </div>
         <TabsContent value="self"><SelfServicePanel hasStaffProfile={hasStaffProfile} /></TabsContent>
-        <TabsContent value="biometric"><BiometricPanel canLink={can(user?.role, 'staff:write')} /></TabsContent>
+        <TabsContent value="biometric"><BiometricPanel canLink={can(user?.role, 'staff:write', user?.permissions)} /></TabsContent>
         {canManage ? (
           <>
             <TabsContent value="attendance"><AttendancePanel /></TabsContent>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 
 import { setAuthTokenProvider, setUnauthorizedHandler } from '@/api/client'
 import { AuthContext, type AuthContextValue } from '@/auth/auth.context'
@@ -22,6 +23,7 @@ interface AuthProviderProps {
  * live here so no component ever touches a token directly.
  */
 export function AuthProvider({ children }: AuthProviderProps): ReactNode {
+  const queryClient = useQueryClient()
   const [session, setSession] = useState<Session | null>(() => authService.restoreSession())
   const [status, setStatus] = useState<AuthStatus>('initialising')
   const [logoutReason, setLogoutReason] = useState<LogoutReason | null>(null)
@@ -31,10 +33,11 @@ export function AuthProvider({ children }: AuthProviderProps): ReactNode {
   const sessionRef = useRef<Session | null>(session)
 
   const applySession = useCallback((next: Session | null) => {
+    if (sessionRef.current?.token !== next?.token) queryClient.clear()
     sessionRef.current = next
     setSession(next)
     setStatus(next ? 'authenticated' : 'unauthenticated')
-  }, [])
+  }, [queryClient])
 
   const logout = useCallback(
     (reason: LogoutReason = 'user') => {
@@ -58,10 +61,30 @@ export function AuthProvider({ children }: AuthProviderProps): ReactNode {
 
   const acknowledgeLogoutReason = useCallback(() => setLogoutReason(null), [])
 
-  // Resolve the initial status once the stored session has been evaluated.
   useEffect(() => {
-    setStatus(sessionRef.current ? 'authenticated' : 'unauthenticated')
-  }, [])
+    const current = sessionRef.current
+    if (!current) {
+      setStatus('unauthenticated')
+      return
+    }
+
+    let cancelled = false
+    void authService.refreshAccess(current).then(
+      (refreshed) => {
+        if (!cancelled && sessionRef.current?.token === current.token) applySession(refreshed)
+      },
+      (error: unknown) => {
+        if (!cancelled && sessionRef.current?.token === current.token) {
+          logger.warn('Failed to refresh the stored access profile', error)
+          setStatus('authenticated')
+        }
+      },
+    )
+
+    return () => {
+      cancelled = true
+    }
+  }, [session?.token, applySession])
 
   // Give the API client access to the token and a way to end an invalid session.
   useEffect(() => {
@@ -96,7 +119,10 @@ export function AuthProvider({ children }: AuthProviderProps): ReactNode {
       if (event.storageArea !== window.localStorage) return
 
       const stored = authService.restoreSession()
-      if (stored?.token === sessionRef.current?.token) return
+      if (
+        stored?.token === sessionRef.current?.token
+        && JSON.stringify(stored?.user) === JSON.stringify(sessionRef.current?.user)
+      ) return
 
       if (stored) {
         applySession(stored)

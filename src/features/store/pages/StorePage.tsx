@@ -88,8 +88,8 @@ function typeBadgeVariant(type: TransactionType | null | undefined) {
 export function StorePage(): ReactNode {
   useDocumentTitle('Store Management')
   const { user } = useAuth()
-  const canWrite = can(user?.role, 'store:write')
-  const canGrn = can(user?.role, 'grn:write')
+  const canWrite = can(user?.role, 'store:write', user?.permissions)
+  const canGrn = can(user?.role, 'grn:write', user?.permissions)
   const [params, setParams] = useSearchParams()
   const tab = tabFromParam(params.get('tab'))
 

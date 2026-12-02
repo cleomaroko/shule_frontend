@@ -125,8 +125,8 @@ export function ExamsPage(): ReactNode {
   const [params, setParams] = useSearchParams()
   const raw = params.get('tab')
   const tab: ExamTab = isTab(raw) ? raw : 'marks'
-  const canWrite = can(user?.role, 'exam:write')
-  const canSetup = can(user?.role, 'exam:setup')
+  const canWrite = can(user?.role, 'exam:write', user?.permissions)
+  const canSetup = can(user?.role, 'exam:setup', user?.permissions)
 
   return (
     <div className="flex flex-col gap-6">

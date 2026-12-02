@@ -13,7 +13,7 @@ import { paths } from '@/routes/paths'
 export function StaffCreatePage(): ReactNode {
   useDocumentTitle('Add staff')
   const { user } = useAuth()
-  const canWrite = can(user?.role, 'staff:write')
+  const canWrite = can(user?.role, 'staff:write', user?.permissions)
   const navigate = useNavigate()
   const { create } = useStaffMutations()
 

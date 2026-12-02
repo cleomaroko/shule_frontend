@@ -98,7 +98,7 @@ function logDetail(row: VehicleLog): string {
 export function TransportPage(): ReactNode {
   useDocumentTitle('Transport')
   const { user } = useAuth()
-  const canWrite = can(user?.role, 'transport:write')
+  const canWrite = can(user?.role, 'transport:write', user?.permissions)
   const [params, setParams] = useSearchParams()
   const tab = tabFromParam(params.get('tab'))
 

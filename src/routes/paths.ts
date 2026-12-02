@@ -36,6 +36,7 @@ export const paths = {
   projects: "/projects",
   reports: "/reports",
   system: "/system",
+  roles: "/roles",
 } as const;
 
 /** Where users land after signing in. */
