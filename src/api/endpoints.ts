@@ -237,7 +237,11 @@ export const endpoints = {
   },
   budget: {
     monitor: "/budget/monitor",
+    tree: "/budget/tree",
     accounts: "/budget/accounts",
+    accountById: (id: number) => `/budget/accounts/${id}`,
+    allocations: "/budget/allocations",
+    allocationById: (id: number) => `/budget/allocations/${id}`,
     template: "/budget/template",
     import: "/budget/import",
   },
@@ -335,6 +339,13 @@ export const endpoints = {
     createReceipt: "/finance/fees/receipts",
     /** POST wrapped allocation; the backend emails the receipt after allocation. */
     allocateReceipt: (id: number) => `/finance/fees/receipts/${id}/allocate`,
+    /** POST wrapped; records and allocates one receipt in one operation. */
+    recordAndAllocate: "/finance/fees/receipts/record-and-allocate",
+    collectionReport: "/finance/fees/reports/collection",
+    trendsAndForecast: "/finance/fees/reports/trends-and-forecast",
+    extraSkillsReport: "/finance/fees/reports/extra-skills",
+    learnerHistory: (learnerId: number) => `/finance/fees/reports/learner-history/${learnerId}`,
+    sendReminders: "/finance/fees/reminders/send",
     /** POST wrapped. Optional query `termId`. No Authorization parameter. */
     pay: "/finance/fees/pay",
     /**
@@ -582,6 +593,9 @@ export const queryKeys = {
       ["budget", "monitor", params] as const,
     accounts: (costCenterId?: number) =>
       ["budget", "accounts", costCenterId ?? "all"] as const,
+    tree: ["budget", "tree"] as const,
+    allocations: (params: Record<string, string | number>) =>
+      ["budget", "allocations", params] as const,
   },
   workflows: {
     all: ["workflows"] as const,
@@ -665,6 +679,14 @@ export const queryKeys = {
       ["fees", "receipts", filters] as const,
     learnerInvoices: (learnerId: number) =>
       ["fees", "learner-invoices", learnerId] as const,
+    collectionReport: (params: Record<string, string | number>) =>
+      ["fees", "reports", "collection", params] as const,
+    trendsAndForecast: (params: Record<string, string | number>) =>
+      ["fees", "reports", "trends-and-forecast", params] as const,
+    extraSkillsReport: (params: Record<string, string | number>) =>
+      ["fees", "reports", "extra-skills", params] as const,
+    learnerHistory: (learnerId: number) =>
+      ["fees", "reports", "learner-history", learnerId] as const,
   },
   finance: {
     summary: ["finance", "summary"] as const,

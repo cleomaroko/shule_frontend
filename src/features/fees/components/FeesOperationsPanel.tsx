@@ -19,6 +19,7 @@ import { useAcademicTermList } from '@/features/academic/hooks/useAcademic'
 import { useCampuses, useSchoolClasses } from '@/features/lookups/useLookups'
 import { useLearnerList } from '@/features/learners/hooks/useLearners'
 import { useFeeOperationMutations, useFeeCatalog, useFeeReceipts, useFeeSetupStatus, useFeeStructures, useCampusBankAccounts, useLearnerInvoices } from '@/features/fees/hooks/useFeeOperations'
+import { FeeReportsPanel } from '@/features/fees/components/FeeReportsPanel'
 import {
   FEE_STRUCTURE_SCOPES,
   RECEIPT_ALLOCATION_TYPES,
@@ -51,10 +52,12 @@ export function FeesOperationsPanel(): ReactNode {
           <TabsTrigger value="setup">Fee setup & bank accounts</TabsTrigger>
           <TabsTrigger value="invoices">Invoicing</TabsTrigger>
           <TabsTrigger value="receipts">Receipts & allocation</TabsTrigger>
+          <TabsTrigger value="reports">Reports & reminders</TabsTrigger>
         </TabsList>
         <TabsContent value="setup"><FeeSetupPanel termId={termId} termValue={termValue || (currentTerm ? String(currentTerm.id) : '')} setTermValue={setTermValue} canWrite={canWrite} /></TabsContent>
         <TabsContent value="invoices"><FeeInvoicePanel termId={termId} termValue={termValue || (currentTerm ? String(currentTerm.id) : '')} setTermValue={setTermValue} canWrite={canWrite} /></TabsContent>
         <TabsContent value="receipts"><ReceiptsPanel termId={termId} canWrite={canWrite} /></TabsContent>
+        <TabsContent value="reports"><FeeReportsPanel /></TabsContent>
       </Tabs>
     </div>
   )
@@ -442,7 +445,7 @@ function ReceiptsPanel({ termId, canWrite }: { termId: number | undefined; canWr
   const campusId = Number(campusValue) || undefined
   const banks = useCampusBankAccounts(campusId)
   const receipts = useFeeReceipts(campusId ? { campusId } : {})
-  const { createReceipt, allocateReceipt } = useFeeOperationMutations()
+  const { createReceipt, recordAndAllocate, allocateReceipt } = useFeeOperationMutations()
   const [payerName, setPayerName] = useState('')
   const [payerPhone, setPayerPhone] = useState('')
   const [payerEmail, setPayerEmail] = useState('')
@@ -452,6 +455,7 @@ function ReceiptsPanel({ termId, canWrite }: { termId: number | undefined; canWr
   const [paymentDate, setPaymentDate] = useState(todayIso())
   const [bankId, setBankId] = useState('')
   const [notes, setNotes] = useState('')
+  const [recordAndAllocateNow, setRecordAndAllocateNow] = useState(false)
   const [selectedReceiptId, setSelectedReceiptId] = useState<number | null>(null)
   const [allocations, setAllocations] = useState<AllocationDraft[]>([{ key: 1, learnerId: null, invoiceId: null, termId: termId ?? null, amount: '', allocationType: 'TERM_FEES', notes: '' }])
   const selectedReceipt = (receipts.data ?? []).find((receipt) => receipt.id === selectedReceiptId) ?? null
@@ -475,6 +479,47 @@ function ReceiptsPanel({ termId, canWrite }: { termId: number | undefined; canWr
     const value = Number(amount)
     if (!canWrite || !payerName.trim() || !Number.isFinite(value) || value <= 0) {
       toast.error('Payer name and a valid receipt amount are required.')
+      return
+    }
+    if (recordAndAllocateNow) {
+      if (!allocations.length || allocations.some((item) => !item.learnerId || Number(item.amount) <= 0)) {
+        toast.error('Complete a learner and positive amount for every allocation line.')
+        return
+      }
+      if (allocationTotal > value + 0.001) {
+        toast.error('Allocation total cannot exceed the receipt amount.')
+        return
+      }
+      recordAndAllocate.mutate({
+        payerName: payerName.trim(),
+        amount: value,
+        paymentMethod: method,
+        paymentDate,
+        allocations: allocations.map((item) => ({
+          learnerId: item.learnerId as number,
+          amount: Number(item.amount),
+          allocationType: item.allocationType,
+          ...(item.invoiceId ? { invoiceId: item.invoiceId } : {}),
+          ...(item.termId ? { termId: item.termId } : {}),
+          ...(item.notes.trim() ? { notes: item.notes.trim() } : {}),
+        })),
+        ...(campusId ? { campusId } : {}),
+        ...(Number(bankId) ? { campusBankId: Number(bankId) } : {}),
+        ...(payerPhone.trim() ? { payerPhone: payerPhone.trim() } : {}),
+        ...(payerEmail.trim() ? { payerEmail: payerEmail.trim() } : {}),
+        ...(referenceNumber.trim() ? { referenceNumber: referenceNumber.trim() } : {}),
+        ...(notes.trim() ? { notes: notes.trim() } : {}),
+      }, { onSuccess: (result) => {
+        setSelectedReceiptId(result.receipt.id)
+        setPayerName('')
+        setPayerPhone('')
+        setPayerEmail('')
+        setAmount('')
+        setReferenceNumber('')
+        setNotes('')
+        setRecordAndAllocateNow(false)
+        setAllocations([{ key: Date.now(), learnerId: null, invoiceId: null, termId: termId ?? null, amount: '', allocationType: 'TERM_FEES', notes: '' }])
+      } })
       return
     }
     createReceipt.mutate({
@@ -543,7 +588,13 @@ function ReceiptsPanel({ termId, canWrite }: { termId: number | undefined; canWr
           <TextField label="Reference" value={referenceNumber} onChange={(event) => setReferenceNumber(event.target.value)} />
           <TextField label="Payment date" type="date" value={paymentDate} onChange={(event) => setPaymentDate(event.target.value)} required />
           <TextareaField label="Notes" value={notes} onChange={(event) => setNotes(event.target.value)} rows={2} />
-          <div className="sm:col-span-2"><Button type="submit" isLoading={createReceipt.isPending} loadingLabel="Recording" disabled={!canWrite}>Record receipt</Button></div>
+          <label className="type-body flex items-center gap-2 sm:col-span-2"><input type="checkbox" checked={recordAndAllocateNow} onChange={(event) => setRecordAndAllocateNow(event.target.checked)} /> Allocate this receipt to learners now</label>
+          {recordAndAllocateNow ? <div className="sm:col-span-2 flex flex-col gap-3 rounded-xl border border-border p-3">
+            {allocations.map((allocation) => <AllocationRow key={allocation.key} draft={allocation} learnerOptions={learnerOptions} termOptions={(terms.data ?? []).map((term) => ({ value: String(term.id), label: academicTermLabel(term) }))} onChange={(patch) => updateAllocation(allocation.key, patch)} onRemove={() => setAllocations((current) => current.filter((item) => item.key !== allocation.key))} canRemove={allocations.length > 1} />)}
+            <Button type="button" variant="outline" className="self-start" onClick={() => setAllocations((current) => [...current, { key: Date.now(), learnerId: null, invoiceId: null, termId: termId ?? null, amount: '', allocationType: 'TERM_FEES', notes: '' }])}>Add learner / sibling allocation</Button>
+            <p className="type-caption text-muted-foreground">Allocation total: {formatKes(allocationTotal)} of {formatKes(Number(amount) || 0)} received.</p>
+          </div> : null}
+          <div className="sm:col-span-2"><Button type="submit" isLoading={createReceipt.isPending || recordAndAllocate.isPending} loadingLabel="Recording" disabled={!canWrite}>{recordAndAllocateNow ? 'Record and allocate' : 'Record receipt'}</Button></div>
         </FormSection>
       </form>
 

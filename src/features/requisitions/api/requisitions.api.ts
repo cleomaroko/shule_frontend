@@ -92,10 +92,10 @@ export const requisitionsApi = {
   listCostCenters: () =>
     api.get<CostCenter[]>(endpoints.requisitions.costCenters).then((r) => r.data ?? []),
 
-  createCostCenter: (body: { name: string }) =>
+  createCostCenter: (body: { code?: string | undefined; name: string; department?: { id: number } | null; active?: boolean }) =>
     api.post<CostCenter>(endpoints.requisitions.costCenters, body).then((r) => r.data as CostCenter),
 
-  updateCostCenter: (id: number, body: { name: string }) =>
+  updateCostCenter: (id: number, body: { code?: string | undefined; name: string; department?: { id: number } | null; active?: boolean }) =>
     api
       .put<CostCenter>(endpoints.requisitions.costCenterById(id), body)
       .then((r) => r.data as CostCenter),

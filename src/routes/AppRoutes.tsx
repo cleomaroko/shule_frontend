@@ -4,6 +4,10 @@ import type { ReactNode } from 'react'
 import { AcademicsPage } from '@/features/academic/pages/AcademicsPage'
 import { FeesPage } from '@/features/fees/pages/FeesPage'
 import { FinancePage } from '@/features/finance/pages/FinancePage'
+import { ProcurementPage } from '@/features/finance/pages/ProcurementPage'
+import { BudgetMonitorPage } from '@/features/requisitions/pages/BudgetMonitorPage'
+import { BudgetSettingsPage } from '@/features/requisitions/pages/BudgetSettingsPage'
+import { WorkflowSettingsPage } from '@/features/requisitions/pages/WorkflowSettingsPage'
 import { HrPage } from '@/features/hr/pages/HrPage'
 import { FormsPage } from '@/features/forms/pages/FormsPage'
 import { SharedFormPage, SharedFormResultsPage } from '@/features/forms/pages/SharedFormPage'
@@ -84,6 +88,10 @@ export function AppRoutes(): ReactNode {
           <Route path={paths.requisitions} element={<RequisitionsPage />} />
           <Route path={paths.fees} element={<FeesPage />} />
           <Route path={paths.finance} element={<FinancePage />} />
+          <Route path={paths.procurement} element={<ProcurementPage />} />
+          <Route path={paths.budgetMonitor} element={<BudgetMonitorPage />} />
+          <Route path={paths.budgetSettings} element={<BudgetSettingsPage />} />
+          <Route path={paths.workflows} element={<WorkflowSettingsPage />} />
           <Route path={paths.hr} element={<HrPage />} />
           <Route path={paths.forms} element={<FormsPage />} />
           <Route path={paths.tickets} element={<TicketsPage />} />
@@ -92,10 +100,6 @@ export function AppRoutes(): ReactNode {
           <Route path={paths.system} element={<SystemPage />} />
           <Route path={paths.roles} element={<RolesPage />} />
           <Route path="/vehicles" element={<Navigate to={`${paths.transport}?tab=fleet`} replace />} />
-          <Route path="/budget-monitor" element={<Navigate to={`${paths.requisitions}?tab=budget`} replace />} />
-          <Route path="/budget-settings" element={<Navigate to={`${paths.requisitions}?tab=budget`} replace />} />
-          <Route path="/workflows" element={<Navigate to={`${paths.requisitions}?tab=workflows`} replace />} />
-          <Route path="/procurement" element={<Navigate to={`${paths.finance}?tab=procurement`} replace />} />
           <Route path="*" element={<ConfiguredMenuFallbackPage />} />
         </Route>
       </Route>

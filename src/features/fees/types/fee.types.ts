@@ -206,6 +206,10 @@ export interface AllocateReceiptPayload {
   allocations: FeeAllocationLine[]
 }
 
+export interface RecordAndAllocateReceiptPayload extends RecordReceiptPayload {
+  allocations: FeeAllocationLine[]
+}
+
 export interface ReceiptAllocationResponse {
   receipt: FeePaymentReceipt
   allocations: Array<{
@@ -220,4 +224,107 @@ export interface ReceiptAllocationResponse {
 export interface TermInvoiceGenerationResult {
   invoicesProcessed?: number
   skipped?: string[]
+}
+
+export interface FeeReportGroup {
+  name: string
+  totalLearners?: number
+  fullyPaidCount?: number
+  partiallyPaidCount?: number
+  unpaidCount?: number
+  totalBilled?: number | string
+  totalCollected?: number | string
+  totalPending?: number | string
+  collectionRatePercent?: number
+  is100PercentPaid?: boolean
+}
+
+export interface FeeDefaulter {
+  learnerId: number
+  admissionNumber?: string | null
+  studentName?: string | null
+  campus?: string | null
+  section?: string | null
+  className?: string | null
+  billed?: number | string | null
+  paid?: number | string | null
+  balance?: number | string | null
+  paidPercent?: number
+  parentEmail?: string | null
+  parentPhone?: string | null
+}
+
+export interface FeeCollectionReport {
+  scopeTerm?: string
+  summary?: FeeReportGroup
+  classesAt100Percent?: string[]
+  byCampus?: FeeReportGroup[]
+  bySection?: FeeReportGroup[]
+  byClass?: FeeReportGroup[]
+  defaultersCount?: number
+  defaulters?: FeeDefaulter[]
+}
+
+export interface FeeTermTrend {
+  termId: number
+  termLabel: string
+  learnersInvoiced?: number
+  fullyPaidLearners?: number
+  billed?: number | string
+  collected?: number | string
+  pending?: number | string
+  collectionRatePercent?: number
+}
+
+export interface FeeTrendsReport {
+  termTrends?: FeeTermTrend[]
+  nextTermForecast?: {
+    activeLearnersCount?: number
+    historicalAverageCollectionRatePercent?: number
+    projectedGrossBilling?: number | string
+    expectedCollection?: number | string
+    projectedPendingRisk?: number | string
+  }
+}
+
+export interface ExtraSkillsReport {
+  term?: string
+  totalExtraSkillInvoices?: number
+  skills?: ExtraSkillReportItem[]
+}
+
+export interface ExtraSkillReportItem {
+  skillName: string
+  totalInvoicedLearners?: number
+  fullyPaidCount?: number
+  partiallyPaidCount?: number
+  unpaidCount?: number
+  totalBilled?: number | string
+  totalCollected?: number | string
+  totalPending?: number | string
+  paidParticipants?: string[]
+}
+
+export interface FeeReminderPayload {
+  termId?: number
+  campusId?: number
+  section?: string
+  className?: string
+  invoiceType?: string
+  minBalance?: number
+  learnerIds?: number[]
+  dryRun: boolean
+}
+
+export interface FeeReminderResult {
+  dryRun?: boolean
+  matchedDefaulters?: number
+  emailsSent?: number
+  skippedNoEmail?: number
+  recipients?: Array<{
+    learnerId: number
+    studentName?: string
+    balance?: number | string
+    parentEmail?: string
+  }>
 }

@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { toUserMessage } from '@/api/errors'
@@ -25,6 +25,7 @@ import { ProcurementPanel } from '@/features/finance/components/ProcurementPanel
 import { PayablesPanel } from '@/features/finance/components/PayablesPanel'
 import { useHrMutations, useHrPayroll, usePayrollSummary } from '@/features/hr/hooks/useHr'
 import { payrollBadgeVariant, payrollStatusLabel, staffDisplayName, type PayrollRecord } from '@/features/hr/types/hr.types'
+import { BreakdownCard, ReportSection, StatGrid } from '@/features/reports/components/ReportPrimitives'
 import {
   invoiceBadgeVariant,
   invoiceStatusLabel,
@@ -36,7 +37,6 @@ import {
   type LegacyCaptureInvoicePayload,
   type PurchaseOrder,
 } from '@/features/finance/types/finance.types'
-import { BreakdownCard, ReportSection, StatGrid } from '@/features/reports/components/ReportPrimitives'
 import { useRequisitionList } from '@/features/requisitions/hooks/useRequisitions'
 import { asMoney, formatKes, requisitionStatusLabel } from '@/features/requisitions/types/requisition.types'
 import { useSupplierList } from '@/features/suppliers/hooks/useSuppliers'
@@ -44,7 +44,7 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { displayValue, todayIso } from '@/lib/format'
 import { paths } from '@/routes/paths'
 
-const TABS = ['summary', 'procurement', 'payables', 'orders', 'invoices', 'payroll'] as const
+const TABS = ['summary', 'lpo-approvals', 'payables', 'payroll'] as const
 type FinanceTab = (typeof TABS)[number]
 
 function isTab(value: string | null): value is FinanceTab {
@@ -55,73 +55,39 @@ export function FinancePage(): ReactNode {
   useDocumentTitle('Finance')
   const { user } = useAuth()
   const canFinance = can(user?.role, 'finance:access', user?.permissions)
-  const canProcurement = can(user?.role, 'procurement:access', user?.permissions)
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
   const rawTab = params.get('tab')
   const tab: FinanceTab = isTab(rawTab) ? rawTab : 'summary'
-
-  const [sessionPos, setSessionPos] = useState<PurchaseOrder[]>([])
-  const [sessionInvoices, setSessionInvoices] = useState<Invoice[]>([])
-
-  const upsertPo = (row: PurchaseOrder) => {
-    setSessionPos((current) => {
-      const without = current.filter((item) => item.id !== row.id)
-      return [row, ...without]
-    })
-  }
-  const upsertInvoice = (row: Invoice) => {
-    setSessionInvoices((current) => {
-      const without = current.filter((item) => item.id !== row.id)
-      return [row, ...without]
-    })
-  }
+  useEffect(() => {
+    if (rawTab === 'procurement') {
+      navigate(paths.procurement, { replace: true })
+    } else if (rawTab === 'orders' || rawTab === 'invoices') {
+      setParams({ tab: 'summary' }, { replace: true })
+    }
+  }, [navigate, rawTab, setParams])
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Finance"
-        description="Manage sourcing, LPO approvals and receiving, supplier payables, and payroll."
+        description="Review LPOs, manage supplier payables, and oversee payroll."
       />
-      <Alert variant="info">
-        <AlertTitle>Legacy PO and invoice forms</AlertTitle>
-        <AlertDescription>
-          Use Procurement workflow and Payables for the current requisition-to-LPO and supplier invoice APIs. The legacy
-          forms below call the older finance routes and do not provide persistent lists.
-        </AlertDescription>
-      </Alert>
       <Tabs value={tab} onValueChange={(value) => setParams({ tab: value }, { replace: true })}>
         <TabsList className="flex h-auto flex-wrap">
           <TabsTrigger value="summary">Summary</TabsTrigger>
-          <TabsTrigger value="procurement">Procurement workflow</TabsTrigger>
+          <TabsTrigger value="lpo-approvals">LPO Approvals</TabsTrigger>
           <TabsTrigger value="payables">Payables</TabsTrigger>
-          <TabsTrigger value="orders">Legacy PO form</TabsTrigger>
-          <TabsTrigger value="invoices">Legacy invoices</TabsTrigger>
           <TabsTrigger value="payroll">Payroll</TabsTrigger>
         </TabsList>
         <TabsContent value="summary">
           <SummaryPanel canFinance={canFinance} />
         </TabsContent>
-        <TabsContent value="procurement">
-          <ProcurementPanel canProcurement={canProcurement} canFinance={canFinance} />
+        <TabsContent value="lpo-approvals">
+          <ProcurementPanel canProcurement={false} canFinance={canFinance} ordersOnly />
         </TabsContent>
         <TabsContent value="payables">
           <PayablesPanel />
-        </TabsContent>
-        <TabsContent value="orders">
-          <OrdersPanel
-            canProcurement={canProcurement}
-            canFinance={canFinance}
-            sessionPos={sessionPos}
-            onPo={upsertPo}
-          />
-        </TabsContent>
-        <TabsContent value="invoices">
-          <InvoicesPanel
-            canFinance={canFinance}
-            sessionPos={sessionPos}
-            sessionInvoices={sessionInvoices}
-            onInvoice={upsertInvoice}
-          />
         </TabsContent>
         <TabsContent value="payroll"><PayrollPanel canFinance={canFinance} /></TabsContent>
       </Tabs>
@@ -316,7 +282,7 @@ function SummaryPanel({ canFinance }: { canFinance: boolean }): ReactNode {
   )
 }
 
-function OrdersPanel({
+export function OrdersPanel({
   canProcurement,
   canFinance,
   sessionPos,
@@ -527,7 +493,7 @@ function OrdersPanel({
   )
 }
 
-function InvoicesPanel({
+export function InvoicesPanel({
   canFinance,
   sessionPos,
   sessionInvoices,

@@ -1,13 +1,12 @@
 import { Plus } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { isApiError, toUserMessage } from '@/api/errors'
 import { can } from '@/auth/permissions'
 import { useAuth } from '@/auth/useAuth'
 import { DataTable, type DataColumn } from '@/components/data/DataTable'
 import { FilterChip, SearchField } from '@/components/data/FilterBar'
-import { NamedLookupManager } from '@/components/data/NamedLookupManager'
 import { EmptyState, ErrorState, PageHeader } from '@/components/feedback/PageStates'
 import { SelectField } from '@/components/forms/SelectField'
 import { TextField } from '@/components/forms/TextField'
@@ -15,10 +14,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useAcademicTermList } from '@/features/academic/hooks/useAcademic'
-import { BudgetMonitorPanel } from '@/features/requisitions/components/BudgetMonitorPanel'
 import { CashAccountabilityPanel, PendingApprovalsPanel } from '@/features/requisitions/components/RequisitionWorklists'
 import { RequisitionOperationDialog, type RequisitionOperation } from '@/features/requisitions/components/RequisitionOperationDialog'
-import { WorkflowSettingsPanel } from '@/features/requisitions/components/WorkflowSettingsPanel'
 import { useCampuses, useDepartments } from '@/features/lookups/useLookups'
 import { RequisitionDetailDialog } from '@/features/requisitions/components/RequisitionDetailDialog'
 import { RequisitionDialog } from '@/features/requisitions/components/RequisitionDialog'
@@ -48,21 +45,18 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { displayValue, formatDate, formatPersonName } from '@/lib/format'
 
 const PAGE_SIZE = 10
-const TABS = ['all', 'mine', 'approvals', 'cash-accountability', 'budget', 'cost-centers', 'workflows'] as const
+const TABS = ['all', 'mine', 'approvals', 'cash-accountability'] as const
 type PageTab = (typeof TABS)[number]
 const STATUS_FILTERS = ['all', 'DRAFT', 'SUBMITTED', 'IN_APPROVAL', 'REVIEWED', 'RETURNED', 'APPROVED', 'DISBURSED', 'RECEIVED', 'COMPLETED', 'REJECTED'] as const
 
 function tabFromParam(
   value: string | null,
-  canConfigureWorkflows: boolean,
   canManageDisbursements: boolean,
   canApprove: boolean,
-  canManageBudget: boolean,
 ): PageTab {
-  if (value === 'workflows' && !canConfigureWorkflows) return 'all'
   if (value === 'cash-accountability' && !canManageDisbursements) return 'all'
   if (value === 'approvals' && !canApprove) return 'all'
-  if ((value === 'budget' || value === 'cost-centers') && !canManageBudget) return 'all'
+  if (value === 'budget' || value === 'cost-centers' || value === 'workflows') return 'all'
   return TABS.includes(value as PageTab) ? (value as PageTab) : 'all'
 }
 
@@ -78,19 +72,25 @@ export function RequisitionsPage(): ReactNode {
   useDocumentTitle('Requisitions')
   const { user } = useAuth()
   const [params, setParams] = useSearchParams()
-  const canConfigureWorkflows = can(user?.role, 'workflow:configure', user?.permissions)
+  const navigate = useNavigate()
+  const legacyTab = params.get('tab')
+  useEffect(() => {
+    const destinations: Record<string, string> = {
+      budget: '/budget-monitor',
+      'cost-centers': '/budget-settings',
+      workflows: '/workflows',
+    }
+    const destination = legacyTab ? destinations[legacyTab] : undefined
+    if (destination) navigate(destination, { replace: true })
+  }, [legacyTab, navigate])
   const canManageDisbursements = can(user?.role, 'requisition:release', user?.permissions)
   const canApprove = can(user?.role, 'requisition:approve', user?.permissions)
-  const canManageBudget = can(user?.role, 'requisition:settings', user?.permissions)
   const tab = tabFromParam(
     params.get('tab'),
-    canConfigureWorkflows,
     canManageDisbursements,
     canApprove,
-    canManageBudget,
   )
   const canCreate = can(user?.role, 'requisition:create', user?.permissions)
-  const canSettings = can(user?.role, 'requisition:settings', user?.permissions)
 
   return (
     <div className="flex flex-col gap-6">
@@ -104,9 +104,6 @@ export function RequisitionsPage(): ReactNode {
           <TabsTrigger value="mine">Mine</TabsTrigger>
           {canApprove ? <TabsTrigger value="approvals">My pending approvals</TabsTrigger> : null}
           {canManageDisbursements ? <TabsTrigger value="cash-accountability">Cash accountability</TabsTrigger> : null}
-          {canManageBudget ? <TabsTrigger value="budget">Budget monitor</TabsTrigger> : null}
-          {canManageBudget ? <TabsTrigger value="cost-centers">Cost centers</TabsTrigger> : null}
-          {canConfigureWorkflows ? <TabsTrigger value="workflows">Workflow settings</TabsTrigger> : null}
         </TabsList>
         <TabsContent value="all">
           <AllPanel canCreate={canCreate} />
@@ -122,21 +119,6 @@ export function RequisitionsPage(): ReactNode {
         {canManageDisbursements ? (
           <TabsContent value="cash-accountability">
             <CashAccountabilityPanel />
-          </TabsContent>
-        ) : null}
-        {canManageBudget ? (
-          <>
-            <TabsContent value="budget">
-              <BudgetMonitorPanel />
-            </TabsContent>
-            <TabsContent value="cost-centers">
-              <CostCentersPanel canWrite={canSettings} />
-            </TabsContent>
-          </>
-        ) : null}
-        {canConfigureWorkflows ? (
-          <TabsContent value="workflows">
-            <WorkflowSettingsPanel />
           </TabsContent>
         ) : null}
       </Tabs>
@@ -251,38 +233,6 @@ function MinePanel({ canCreate, enabled }: { canCreate: boolean; enabled: boolea
       canCreate={canCreate}
       emptyTitle="No requisitions yet"
       emptyDescription="Requisitions you submit will appear here."
-    />
-  )
-}
-
-function CostCentersPanel({ canWrite }: { canWrite: boolean }): ReactNode {
-  const list = useCostCenters()
-  const { createCostCenter, updateCostCenter, deleteCostCenter } = useRequisitionMutations()
-
-  if (list.isError) {
-    return <ErrorState message={toUserMessage(list.error)} onRetry={() => void list.refetch()} />
-  }
-
-  return (
-    <NamedLookupManager
-      title="Cost centers"
-      description="Budget categories used when submitting requisitions. Writes require an Authorization header; the controller does not check roles."
-      emptyTitle="No cost centers"
-      emptyDescription="Add a cost center before tagging requisitions."
-      addLabel="Add cost center"
-      items={list.data}
-      isLoading={list.isLoading}
-      isError={false}
-      errorMessage=""
-      onRetry={() => void list.refetch()}
-      canWrite={canWrite}
-      canUpdate={canWrite}
-      canDelete={canWrite}
-      isSaving={createCostCenter.isPending || updateCostCenter.isPending}
-      isDeleting={deleteCostCenter.isPending}
-      onCreate={(name) => createCostCenter.mutate({ name })}
-      onUpdate={(id, name) => updateCostCenter.mutate({ id, name })}
-      onDelete={(id) => deleteCostCenter.mutate(id)}
     />
   )
 }

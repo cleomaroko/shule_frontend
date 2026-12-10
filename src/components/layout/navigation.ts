@@ -14,7 +14,9 @@ import {
   LayoutDashboard,
   NotebookPen,
   Package,
+  ShoppingCart,
   Receipt,
+  Settings,
   Settings2,
   Ticket,
   Truck,
@@ -77,6 +79,7 @@ export const navigation: NavSection[] = [
       { label: "Stores", to: paths.store, icon: Warehouse, permissionCodes: ["STORES_CAMPUS", "STORES_MAIN"] },
       { label: "Assets", to: paths.assets, icon: Package, permissionCodes: ["ASSETS_VIEW", "ASSETS_MANAGE"] },
       { label: "Requisitions", to: paths.requisitions, icon: FileText, permissionCodes: ["REQUISITIONS_CREATE", "REQUISITIONS_APPROVE", "REQUISITIONS_VIEW_ALL"] },
+      { label: "Procurement", to: paths.procurement, icon: ShoppingCart, permissionCodes: ["PROCUREMENT_MANAGE"] },
       { label: "Suppliers", to: paths.suppliers, icon: Building2, permissionCodes: ["SUPPLIERS_VIEW", "PROCUREMENT_MANAGE"] },
     ],
   },
@@ -85,6 +88,8 @@ export const navigation: NavSection[] = [
     items: [
       { label: "Fees", to: paths.fees, icon: Receipt, permissionCodes: ["FEES_COLLECT", "FEES_SETUP", "FEES_REPORTS"] },
       { label: "Finance", to: paths.finance, icon: Wallet, permissionCodes: ["FINANCE_PAYABLES", "FINANCE_BUDGETS"] },
+      { label: "Budget Monitor", to: paths.budgetMonitor, icon: BarChart3, permissionCodes: ["FINANCE_BUDGETS"] },
+      { label: "Budget Settings", to: paths.budgetSettings, icon: Settings, permissionCodes: ["FINANCE_BUDGETS"] },
     ],
   },
   {
@@ -97,6 +102,7 @@ export const navigation: NavSection[] = [
       { label: "System", to: paths.system, icon: Settings2, permissionCodes: ["ADMIN_SYSTEM", "ADMIN_AUDIT_LOGS"] },
       { label: "Reports", to: paths.reports, icon: BarChart3, permissionCodes: ["ADMIN_REPORTS", "FEES_REPORTS", "FINANCE_BUDGETS"] },
       { label: "Roles & Access", to: paths.roles, icon: Settings2, permissionCodes: ["ADMIN_RBAC"] },
+      { label: "Workflows", to: paths.workflows, icon: Settings, permissionCodes: ["ADMIN_WORKFLOWS"] },
     ],
   },
 ];

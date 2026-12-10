@@ -11,6 +11,7 @@ import type {
   FeeCatalogPayload,
   FeeStructurePayload,
   RecordReceiptPayload,
+  FeeReminderPayload,
 } from '@/features/fees/types/fee.types'
 import { logger } from '@/lib/logger'
 
@@ -53,6 +54,35 @@ export function useLearnerInvoices(learnerId: number | null) {
   return useQuery({
     queryKey: queryKeys.fees.learnerInvoices(learnerId ?? 0),
     queryFn: () => feesApi.learnerInvoices(learnerId as number),
+    enabled: learnerId != null,
+  })
+}
+
+export function useFeeCollectionReport(params: Record<string, string | number>) {
+  return useQuery({
+    queryKey: queryKeys.fees.collectionReport(params),
+    queryFn: () => feesApi.collectionReport(params),
+  })
+}
+
+export function useFeeTrendsReport(params: Record<string, string | number>) {
+  return useQuery({
+    queryKey: queryKeys.fees.trendsAndForecast(params),
+    queryFn: () => feesApi.trendsAndForecast(params),
+  })
+}
+
+export function useExtraSkillsReport(params: Record<string, string | number>) {
+  return useQuery({
+    queryKey: queryKeys.fees.extraSkillsReport(params),
+    queryFn: () => feesApi.extraSkillsReport(params),
+  })
+}
+
+export function useFeeLearnerHistory(learnerId: number | null) {
+  return useQuery({
+    queryKey: queryKeys.fees.learnerHistory(learnerId ?? 0),
+    queryFn: () => feesApi.learnerHistory(learnerId as number),
     enabled: learnerId != null,
   })
 }
@@ -162,6 +192,18 @@ export function useFeeOperationMutations() {
     },
   })
 
+  const recordAndAllocate = useMutation({
+    mutationFn: (body: Parameters<typeof feesApi.recordAndAllocate>[0]) => feesApi.recordAndAllocate(body),
+    onSuccess: async () => {
+      await invalidateReceipts()
+      toast.success('Payment recorded, allocated, and receipt emailed to guardians.')
+    },
+    onError: (error: unknown) => {
+      logger.error('Record and allocate fee receipt failed', error)
+      toast.error(toUserMessage(error))
+    },
+  })
+
   const allocateReceipt = useMutation({
     mutationFn: ({ id, body }: { id: number; body: AllocateReceiptPayload }) =>
       feesApi.allocateReceipt(id, body),
@@ -175,6 +217,19 @@ export function useFeeOperationMutations() {
     },
   })
 
+  const sendReminders = useMutation({
+    mutationFn: (body: FeeReminderPayload) => feesApi.sendReminders(body),
+    onSuccess: (result) => {
+      toast.success(result.dryRun
+        ? `${result.matchedDefaulters ?? 0} reminder(s) matched for preview.`
+        : `${result.emailsSent ?? 0} reminder(s) sent; ${result.skippedNoEmail ?? 0} skipped for missing email.`)
+    },
+    onError: (error: unknown) => {
+      logger.error('Send fee reminders failed', error)
+      toast.error(toUserMessage(error))
+    },
+  })
+
   return {
     saveStructure,
     deleteStructure,
@@ -183,6 +238,8 @@ export function useFeeOperationMutations() {
     generateTermInvoices,
     createExtraSkillInvoice,
     createReceipt,
+    recordAndAllocate,
     allocateReceipt,
+    sendReminders,
   }
 }

@@ -34,9 +34,10 @@ import type { Requisition } from '@/features/requisitions/types/requisition.type
 interface ProcurementPanelProps {
   canProcurement: boolean
   canFinance: boolean
+  ordersOnly?: boolean
 }
 
-export function ProcurementPanel({ canProcurement, canFinance }: ProcurementPanelProps): ReactNode {
+export function ProcurementPanel({ canProcurement, canFinance, ordersOnly = false }: ProcurementPanelProps): ReactNode {
   const [rfqId, setRfqId] = useState<number | null>(null)
   const [poId, setPoId] = useState<number | null>(null)
   const requests = useProcurementNeedsAction(canProcurement)
@@ -53,13 +54,13 @@ export function ProcurementPanel({ canProcurement, canFinance }: ProcurementPane
   }
 
   return (
-    <Tabs defaultValue={canProcurement ? 'sourcing' : 'orders'}>
-      <TabsList className="flex h-auto flex-wrap">
+    <Tabs defaultValue={ordersOnly || !canProcurement ? 'orders' : 'sourcing'}>
+      {!ordersOnly ? <TabsList className="flex h-auto flex-wrap">
         {canProcurement ? <TabsTrigger value="sourcing">Sourcing queue</TabsTrigger> : null}
         {canProcurement ? <TabsTrigger value="rfqs">RFQs & quotations</TabsTrigger> : null}
-        <TabsTrigger value="orders">LPO review & receiving</TabsTrigger>
-      </TabsList>
-      <TabsContent value="sourcing">
+        <TabsTrigger value="orders">LPOs & Receiving</TabsTrigger>
+      </TabsList> : null}
+      {!ordersOnly ? <TabsContent value="sourcing">
         {!canProcurement ? (
           <EmptyState title="Procurement access required" description="Creating and issuing RFQs requires procurement access." />
         ) : (
@@ -81,8 +82,8 @@ export function ProcurementPanel({ canProcurement, canFinance }: ProcurementPane
             creating={mutations.createRfq.isPending}
           />
         )}
-      </TabsContent>
-      <TabsContent value="rfqs">
+      </TabsContent> : null}
+      {!ordersOnly ? <TabsContent value="rfqs">
         <RfqPanel
           canProcurement={canProcurement}
           rfqs={rfqs.data ?? []}
@@ -109,10 +110,10 @@ export function ProcurementPanel({ canProcurement, canFinance }: ProcurementPane
           recording={mutations.recordQuotation.isPending}
           awarding={mutations.awardRfq.isPending}
         />
-      </TabsContent>
+      </TabsContent> : null}
       <TabsContent value="orders">
         <PurchaseOrdersPanel
-          canProcurement={canProcurement}
+          canProcurement={ordersOnly ? false : canProcurement}
           canFinance={canFinance}
           orders={purchaseOrders.data ?? []}
           details={poDetails.data ?? null}

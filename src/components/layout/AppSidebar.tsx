@@ -119,13 +119,17 @@ const ICONS: Record<string, LucideIcon> = {
   stores: Warehouse,
   assets: Package,
   requisitions: FileText,
+  procurement: ShoppingCart,
   suppliers: Building,
   fees: Receipt,
   finance: Wallet,
+  'budget monitor': BarChart3,
+  'budget settings': SlidersHorizontal,
   hr: Briefcase,
   system: Settings,
   reports: BarChart3,
   'roles & access': Lock,
+  workflows: GitBranch,
 }
 
 function getIcon(icon?: string | null): LucideIcon {

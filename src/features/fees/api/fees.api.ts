@@ -17,6 +17,12 @@ import type {
   RecordReceiptPayload,
   TermInvoiceGenerationResult,
   FeeTransaction,
+  FeeCollectionReport,
+  FeeTrendsReport,
+  ExtraSkillsReport,
+  FeeReminderPayload,
+  FeeReminderResult,
+  RecordAndAllocateReceiptPayload,
 } from '@/features/fees/types/fee.types'
 
 export const feesApi = {
@@ -62,6 +68,19 @@ export const feesApi = {
   allocateReceipt: (id: number, body: AllocateReceiptPayload) =>
     api.post<ReceiptAllocationResponse>(endpoints.fees.allocateReceipt(id), body)
       .then((r) => r.data as ReceiptAllocationResponse),
+  recordAndAllocate: (body: RecordAndAllocateReceiptPayload) =>
+    api.post<ReceiptAllocationResponse>(endpoints.fees.recordAndAllocate, body)
+      .then((r) => r.data as ReceiptAllocationResponse),
+  collectionReport: (params: Record<string, string | number>) =>
+    api.get<FeeCollectionReport>(endpoints.fees.collectionReport, { params }).then((r) => r.data as FeeCollectionReport),
+  trendsAndForecast: (params: Record<string, string | number>) =>
+    api.get<FeeTrendsReport>(endpoints.fees.trendsAndForecast, { params }).then((r) => r.data as FeeTrendsReport),
+  extraSkillsReport: (params: Record<string, string | number>) =>
+    api.get<ExtraSkillsReport>(endpoints.fees.extraSkillsReport, { params }).then((r) => r.data as ExtraSkillsReport),
+  learnerHistory: (learnerId: number) =>
+    api.get<Record<string, unknown>>(endpoints.fees.learnerHistory(learnerId)).then((r) => r.data as Record<string, unknown>),
+  sendReminders: (body: FeeReminderPayload) =>
+    api.post<FeeReminderResult>(endpoints.fees.sendReminders, body).then((r) => r.data as FeeReminderResult),
   /**
    * GET `/api/finance/fees/balance/{learnerId}`.
    * The controller does not accept `termId` and always uses term `1L`.

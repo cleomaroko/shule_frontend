@@ -308,7 +308,7 @@ export function useRequisitionMutations() {
   })
 
   const createCostCenter = useMutation({
-    mutationFn: (body: { name: string }) => requisitionsApi.createCostCenter(body),
+    mutationFn: (body: { code?: string | undefined; name: string; department?: { id: number } | null; active?: boolean }) => requisitionsApi.createCostCenter(body),
     onSuccess: async () => {
       await invalidate()
       toast.success('Cost center added.')
@@ -317,8 +317,8 @@ export function useRequisitionMutations() {
   })
 
   const updateCostCenter = useMutation({
-    mutationFn: ({ id, name }: { id: number; name: string }) =>
-      requisitionsApi.updateCostCenter(id, { name }),
+    mutationFn: ({ id, body }: { id: number; body: { code?: string | undefined; name: string; department?: { id: number } | null; active?: boolean } }) =>
+      requisitionsApi.updateCostCenter(id, body),
     onSuccess: async () => {
       await invalidate()
       toast.success('Cost center updated.')
