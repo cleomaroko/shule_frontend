@@ -148,7 +148,7 @@ export function FeeReportsPanel(): ReactNode {
           <TabsTrigger value="skills">Extra skills</TabsTrigger>
           <TabsTrigger value="history">Learner history & reminders</TabsTrigger>
         </TabsList>
-        <TabsContent value="collection">
+        <TabsContent value="collection" className="flex flex-col gap-4">
           {collection.isError ? <ErrorState message={toUserMessage(collection.error)} onRetry={() => void collection.refetch()} /> : null}
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {[
@@ -172,7 +172,7 @@ export function FeeReportsPanel(): ReactNode {
           </FormSection>
         </TabsContent>
 
-        <TabsContent value="trends">
+        <TabsContent value="trends" className="flex flex-col gap-4">
           {trends.isError ? <ErrorState message={toUserMessage(trends.error)} onRetry={() => void trends.refetch()} /> : null}
           <FormSection title="Next-term forecast" description="Forecast uses active learners, applicable fee structures, and historical collection rates.">
             {[
@@ -188,7 +188,7 @@ export function FeeReportsPanel(): ReactNode {
           </FormSection>
         </TabsContent>
 
-        <TabsContent value="skills">
+        <TabsContent value="skills" className="flex flex-col gap-4">
           {extraSkills.isError ? <ErrorState message={toUserMessage(extraSkills.error)} onRetry={() => void extraSkills.refetch()} /> : null}
           <FormSection title={`Extra-skill billing · ${extraSkills.data?.term || 'Selected term'}`} description="Participation, invoices, and collection for catalog activities such as skating, football, and swimming.">
             <p className="type-body">Total extra-skill invoices: {extraSkills.data?.totalExtraSkillInvoices ?? 0}</p>
@@ -196,7 +196,7 @@ export function FeeReportsPanel(): ReactNode {
           </FormSection>
         </TabsContent>
 
-        <TabsContent value="history">
+        <TabsContent value="history" className="flex flex-col gap-4">
           {learners.isError ? <ErrorState message={toUserMessage(learners.error)} onRetry={() => void learners.refetch()} /> : null}
           <FormSection title="Learner fee history" description="View lifetime balance, payment reliability, and term-by-term fee history.">
             <SelectField label="Learner" value={learnerIdValue} onChange={setLearnerIdValue} options={learnerOptions} allowEmpty={false} placeholder="Select learner" />
